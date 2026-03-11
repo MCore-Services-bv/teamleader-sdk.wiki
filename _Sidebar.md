@@ -18,6 +18,24 @@
 ### 🗂️ Resource Docs
 #### General
 - [[Departments]]
+- [[Users]]
+- [[Teams]]
+- [[Custom Fields]]
+- [[Work Types]]
+- [[Document Templates]]
+- [[Currencies]]
+- [[Notes]]
+- [[Email Tracking]]
+- [[Closing Days]]
+- [[Day Off Types]]
+- [[Days Off]]
+#### CRM
+- [[Contacts]]
+- [[Companies]]
+- [[Business Types]]
+- [[Tags]]
+- [[Adresses]]
+#### Deals
 
 ---
 
