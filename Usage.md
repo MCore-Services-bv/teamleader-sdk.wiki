@@ -616,6 +616,6 @@ class SyncCompaniesJob implements ShouldQueue
 
 ## Next Steps
 
-- Learn about [Filtering](filtering.md) to narrow down your results
-- Discover [Sideloading](sideloading.md) to efficiently load related data
-- Check individual resource documentation for endpoint-specific features
+- Learn about [[Filtering]] to narrow down your results
+- Discover [[Sideloading]] to efficiently load related data
+- Check individual resource documentation for endpoint-specific features (see the [[GitHub repo /docs folder](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs)](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs))
