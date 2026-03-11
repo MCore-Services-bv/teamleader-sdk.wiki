@@ -1040,6 +1040,3 @@ If you encounter errors not covered here:
 6. **Support**: Contact help@mcore-services.be
 
 ---
-
-**Last Updated:** March 2026  
-**SDK Version:** 1.2.0
