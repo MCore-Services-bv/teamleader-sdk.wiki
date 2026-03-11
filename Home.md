@@ -1,6 +1,6 @@
 # Teamleader Focus SDK for Laravel
 
-A production-ready Laravel package for integrating with the [[Teamleader Focus API](https://developer.focus.teamleader.eu/)](https://developer.focus.teamleader.eu/). Built by [[MCore Services](https://mcore-services.be/)](https://mcore-services.be).
+A production-ready Laravel package for integrating with the [Teamleader Focus API](https://developer.focus.teamleader.eu/). Built by [MCore Services](https://mcore-services.be/).
 
 [![Latest Version](https://img.shields.io/packagist/v/mcore-services/teamleader-sdk)](https://packagist.org/packages/mcore-services/teamleader-sdk)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue)](https://packagist.org/packages/mcore-services/teamleader-sdk)
@@ -160,12 +160,8 @@ try {
 
 ## Support
 
-- **Email**: [[help@mcore-services.be](mailto:help@mcore-services.be)](mailto:help@mcore-services.be)
-- **Issues**: [[GitHub Issues](https://github.com/MCore-Services-bv/teamleader-sdk/issues)](https://github.com/MCore-Services-bv/teamleader-sdk/issues)
-- **Discussions**: [[GitHub Discussions](https://github.com/MCore-Services-bv/teamleader-sdk/discussions)](https://github.com/MCore-Services-bv/teamleader-sdk/discussions)
-- **Changelog**: [[CHANGELOG.md](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md)](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md)
-- **Teamleader API Docs**: [[developer.focus.teamleader.eu](https://developer.focus.teamleader.eu/)](https://developer.focus.teamleader.eu/)
-
----
-
-*Current version: **v1.2.0** — Made with ❤️ by [[MCore Services](https://mcore-services.be/)](https://mcore-services.be)*
+- **Email**: [help@mcore-services.be](mailto:help@mcore-services.be)
+- **Issues**: [GitHub Issues](https://github.com/MCore-Services-bv/teamleader-sdk/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/MCore-Services-bv/teamleader-sdk/discussions)
+- **Changelog**: [CHANGELOG.md](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md)
+- **Teamleader API Docs**: [developer.focus.teamleader.eu](https://developer.focus.teamleader.eu/)
