@@ -86,9 +86,14 @@
   - [[Users]]
   - [[Teams]]
   - [[Custom Fields]]
-  - [[Notes]]
-  - [[Files]]
+  - [[Work Types]]
+  - [[Document Templates]]
   - [[Currencies]]
+  - [[Notes]]
+  - [[Email Tracking]]
+  - [[Closing Days]]
+  - [[Day Off Types]]
+  - [[Days Off]]
 
 **System**
   - [[Webhooks]]
