@@ -1,6 +1,6 @@
 ## 📚 Teamleader SDK
 
-**[Home](Home)**
+**[[Home]]**
 
 ---
 
@@ -15,27 +15,85 @@
 ### 📖 Reference
 - [[Error-Codes]]
 
+---
+
 ### 🗂️ Resource Docs
-#### General
-- [[Departments]]
-- [[Users]]
-- [[Teams]]
-- [[Custom Fields]]
-- [[Work Types]]
-- [[Document Templates]]
-- [[Currencies]]
-- [[Notes]]
-- [[Email Tracking]]
-- [[Closing Days]]
-- [[Day Off Types]]
-- [[Days Off]]
-#### CRM
-- [[Contacts]]
-- [[Companies]]
-- [[Business Types]]
-- [[Tags]]
-- [[Adresses]]
-#### Deals
+
+**CRM**
+  - Companies
+  - Contacts
+  - Business Types
+  - Tags
+  - Addresses
+
+**Deals & Sales**
+  - Deals
+  - Quotations
+  - Orders
+  - Deal Phases
+  - Deal Pipelines
+  - Deal Sources
+  - Lost Reasons
+
+**Invoicing**
+  - Invoices
+  - Credit Notes
+  - Subscriptions
+  - Payment Methods
+  - Payment Terms
+  - Tax Rates
+  - Withholding Tax Rates
+  - Commercial Discounts
+
+**Expenses**
+  - Expenses
+  - Incoming Invoices
+  - Incoming Credit Notes
+  - Receipts
+  - Bookkeeping Submissions
+
+**Projects**
+  - Projects
+  - Project Lines
+  - Project Tasks
+  - Materials
+
+**Planning**
+  - Reservations
+  - User Availability
+  - Plannable Items
+
+**Calendar**
+  - Meetings
+  - Calls
+  - Call Outcomes
+  - Calendar Events
+  - Activity Types
+
+**Products**
+  - Products
+  - Product Categories
+  - Price Lists
+  - Units of Measure
+
+**Time Tracking**
+  - Time Tracking
+  - Timers
+  - Work Types
+
+**General**
+  - [[Departments]]
+  - [[Users]]
+  - Teams
+  - Custom Fields
+  - Notes
+  - Files
+  - Currencies
+
+**System**
+  - Webhooks
+  - Cloud Platforms
+  - Accounts
 
 ---
 
