@@ -1,21 +1,25 @@
-## 📚 Teamleader SDK
-
 **[[Home]]**
 
 ---
 
-### 🚀 Getting Started
+## 🚀 Getting Started
+### 🔧 Guides
 - [[Usage]]
 - [[Resources]]
-
-### 🔧 Guides
 - [[Filtering]]
 - [[Sideloading]]
 
 ### 📖 Reference
-- [[Error-Codes]]
+- [[Error Codes]]
 
 ---
+## 📚 Teamleader SDK
+### 📋 General
+- [[Departments]]
+- [[Teams]]
+- [[Users]]
+---
+
 
 ### 🔗 Links
 - [Packagist](https://packagist.org/packages/mcore-services/teamleader-sdk)
