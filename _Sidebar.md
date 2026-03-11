@@ -16,7 +16,7 @@
 - [[Error-Codes]]
 
 ### 🗂️ Resource Docs
-- General
+#### General
 - [[Departments]]
 
 ---
