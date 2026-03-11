@@ -626,4 +626,4 @@ You can configure default includes in `config/teamleader.php`:
 
 - Learn about [[Filtering]] to narrow down your results
 - See [[Usage]] for general SDK usage
-- Check individual resource documentation for available relationships (see the [[GitHub repo /docs folder](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs)](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs))
+- Check individual resource documentation for available relationships
