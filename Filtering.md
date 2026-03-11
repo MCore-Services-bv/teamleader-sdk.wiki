@@ -641,5 +641,5 @@ class CompanyFilterTest extends TestCase
 ## Next Steps
 
 - Learn about [[Sideloading]] to efficiently load related data
-- Check individual resource documentation for available filters (see the [[GitHub repo /docs folder](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs)](https://github.com/MCore-Services-bv/teamleader-sdk/tree/main/docs))
+- Check individual resource documentation for available filters
 - See [[Usage]] for general SDK usage
