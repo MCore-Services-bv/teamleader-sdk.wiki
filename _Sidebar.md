@@ -19,6 +19,20 @@
 
 ### 🗂️ Resource Docs
 
+**General**
+  - [[Departments]]
+  - [[Users]]
+  - [[Teams]]
+  - [[Custom Fields]]
+  - [[Work Types]]
+  - [[Document Templates]]
+  - [[Currencies]]
+  - [[Notes]]
+  - [[Email Tracking]]
+  - [[Closing Days]]
+  - [[Day Off Types]]
+  - [[Days Off]]
+
 **CRM**
   - [[Companies]]
   - [[Contacts]]
@@ -34,6 +48,13 @@
   - [[Deal Pipelines]]
   - [[Deal Sources]]
   - [[Lost Reasons]]
+
+**Calendar**
+  - [[Meetings]]
+  - [[Calls]]
+  - [[Call Outcomes]]
+  - [[Calendar Events]]
+  - [[Activity Types]]
 
 **Invoicing**
   - [[Invoices]]
@@ -63,13 +84,6 @@
   - [[User Availability]]
   - [[Plannable Items]]
 
-**Calendar**
-  - [[Meetings]]
-  - [[Calls]]
-  - [[Call Outcomes]]
-  - [[Calendar Events]]
-  - [[Activity Types]]
-
 **Products**
   - [[Products]]
   - [[Product Categories]]
@@ -79,21 +93,6 @@
 **Time Tracking**
   - [[Time Tracking]]
   - [[Timers]]
-  - [[Work Types]]
-
-**General**
-  - [[Departments]]
-  - [[Users]]
-  - [[Teams]]
-  - [[Custom Fields]]
-  - [[Work Types]]
-  - [[Document Templates]]
-  - [[Currencies]]
-  - [[Notes]]
-  - [[Email Tracking]]
-  - [[Closing Days]]
-  - [[Day Off Types]]
-  - [[Days Off]]
 
 **System**
   - [[Webhooks]]
