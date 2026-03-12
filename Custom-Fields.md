@@ -33,30 +33,38 @@ As of January 2026, the API supports **creating** custom field definitions progr
 
 ## Capabilities
 
-| Feature    | Supported |
-|------------|-----------|
-| Pagination | ✅ Supported (page size + number) |
-| Filtering  | ✅ Supported |
-| Sorting    | ✅ Supported (label, context) |
+| Feature     | Supported |
+|-------------|-----------|
+| Pagination  | ✅ Supported (page size + number) |
+| Filtering   | ✅ Supported |
+| Sorting     | ✅ Supported (label, context) |
 | Sideloading | ❌ Not Supported |
-| Creation   | ✅ Supported (requires `settings` scope) |
-| Update     | ❌ Not Supported |
-| Deletion   | ❌ Not Supported |
+| Creation    | ✅ Supported (requires `settings` scope) |
+| Update      | ❌ Not Supported |
+| Deletion    | ❌ Not Supported |
 
 ## Available Methods
 
 ### `list()`
 
-Get all custom field definitions with optional filtering.
+Get all custom field definitions with optional filtering and pagination.
 
 **Parameters:**
-- `filters` (array): [Filters](https://claude.ai/chat/632b5cba-9076-4a82-8bc1-4155de25aaf8#filters) to apply — see [Filters](#filters)
+- `filters` (array): Filters to apply — see [Filters](#filters)
+- `options` (array): Pagination options
+
+| Option        | Type | Default | Description                          |
+|---------------|------|---------|--------------------------------------|
+| `page_size`   | int  | `20`    | Number of results per page (max 100) |
+| `page_number` | int  | `1`     | Page number to retrieve              |
+
+> **Important:** The Teamleader API defaults to a page size of 20. If you have more than 20 custom fields, you must paginate to retrieve all of them. Use `page_size: 100` and loop until a page returns fewer results than requested.
 
 **Example:**
 ```php
 use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
-// Get all custom fields
+// Get all custom fields (first page of 20)
 $customFields = Teamleader::customFields()->list();
 
 // Get custom fields for contacts
@@ -68,6 +76,21 @@ $contactFields = Teamleader::customFields()->list([
 $fields = Teamleader::customFields()->list([
     'ids' => ['uuid-1', 'uuid-2']
 ]);
+
+// Paginate through all custom fields
+$allFields = [];
+$page = 1;
+
+do {
+    $response = Teamleader::customFields()->list([], [
+        'page_size'   => 100,
+        'page_number' => $page,
+    ]);
+
+    $allFields = array_merge($allFields, $response['data']);
+    $hasMore   = count($response['data']) === 100;
+    $page++;
+} while ($hasMore);
 ```
 
 ---
@@ -98,19 +121,19 @@ Create a new custom field definition. Requires the `settings` OAuth scope.
 
 **Required keys:**
 
-| Key | Type | Description |
-|-----|------|-------------|
-| `label` | string | Display label for the custom field |
-| `type` | string | Field type — see [[Field Types](https://claude.ai/chat/632b5cba-9076-4a82-8bc1-4155de25aaf8#field-types)](#field-types) |
-| `context` | string | Entity context — see [[Available Contexts](https://claude.ai/chat/632b5cba-9076-4a82-8bc1-4155de25aaf8#available-contexts)](#available-contexts) |
+| Key       | Type   | Description                                        |
+|-----------|--------|----------------------------------------------------|
+| `label`   | string | Display label for the custom field                 |
+| `type`    | string | Field type — see [Field Types](#field-types)       |
+| `context` | string | Entity context — see [Available Contexts](#available-contexts) |
 
 **Optional keys:**
 
-| Key | Type | Applies to |
-|-----|------|------------|
-| `configuration.options` | string[] | `single_select`, `multi_select` only |
-| `configuration.default_value` | mixed | `auto_increment` only |
-| `configuration.searchable` | bool | `single_line`, `company`, `integer`, `number`, `auto_increment`, `email`, `telephone` |
+| Key                          | Type     | Applies to                                                               |
+|------------------------------|----------|--------------------------------------------------------------------------|
+| `configuration.options`      | string[] | `single_select`, `multi_select` only                                     |
+| `configuration.default_value`| mixed    | `auto_increment` only                                                    |
+| `configuration.searchable`   | bool     | `single_line`, `company`, `integer`, `number`, `auto_increment`, `email`, `telephone` |
 
 **Returns:** `data.id` and `data.type` of the newly created field (HTTP 201).
 
@@ -203,6 +226,8 @@ $fields = Teamleader::customFields()->forTickets();
 $fields = Teamleader::customFields()->forSubscriptions();
 ```
 
+> **Note:** These helper methods fetch page 1 with the default page size. For accounts with more than 20 custom fields per context, use `list()` directly with pagination options.
+
 ### Type-Specific Methods
 
 ```php
@@ -262,17 +287,17 @@ $fields = Teamleader::customFields()->list(['context' => 'deal']);
 
 ## Available Contexts
 
-| Context | Description |
-|---------|-------------|
-| `contact` | Contact custom fields |
-| `company` | Company custom fields |
-| `deal` | Deal custom fields |
-| `project` | Project custom fields |
-| `milestone` | Milestone custom fields |
-| `product` | Product custom fields |
-| `invoice` | Invoice custom fields |
+| Context        | Description              |
+|----------------|--------------------------|
+| `contact`      | Contact custom fields    |
+| `company`      | Company custom fields    |
+| `deal`         | Deal custom fields       |
+| `project`      | Project custom fields    |
+| `milestone`    | Milestone custom fields  |
+| `product`      | Product custom fields    |
+| `invoice`      | Invoice custom fields    |
 | `subscription` | Subscription custom fields |
-| `ticket` | Ticket custom fields |
+| `ticket`       | Ticket custom fields     |
 
 ```php
 $contexts = Teamleader::customFields()->getAvailableContexts();
@@ -282,25 +307,25 @@ $contexts = Teamleader::customFields()->getAvailableContexts();
 
 ## Field Types
 
-| Type | Description | Supports options | Supports searchable |
-|------|-------------|:---:|:---:|
-| `single_line` | Single line text | | ✅ |
-| `multi_line` | Multi-line text | | |
-| `single_select` | Dropdown (one value) | ✅ | |
-| `multi_select` | Dropdown (multiple values) | ✅ | |
-| `date` | Date field | | |
-| `money` | Money / currency field | | |
-| `auto_increment` | Auto-incrementing number | | ✅ |
-| `integer` | Integer number | | ✅ |
-| `number` | Decimal number | | ✅ |
-| `boolean` | Boolean (yes/no) | | |
-| `email` | Email address | | ✅ |
-| `telephone` | Telephone number | | ✅ |
-| `url` | URL | | |
-| `company` | Company reference | | ✅ |
-| `contact` | Contact reference | | |
-| `product` | Product reference | | |
-| `user` | User reference | | |
+| Type             | Description                    | Supports options | Supports searchable |
+|------------------|--------------------------------|:---:|:---:|
+| `single_line`    | Single line text               |     | ✅  |
+| `multi_line`     | Multi-line text                |     |     |
+| `single_select`  | Dropdown (one value)           | ✅  |     |
+| `multi_select`   | Dropdown (multiple values)     | ✅  |     |
+| `date`           | Date field                     |     |     |
+| `money`          | Money / currency field         |     |     |
+| `auto_increment` | Auto-incrementing number       |     | ✅  |
+| `integer`        | Integer number                 |     | ✅  |
+| `number`         | Decimal number                 |     | ✅  |
+| `boolean`        | Boolean (yes/no)               |     |     |
+| `email`          | Email address                  |     | ✅  |
+| `telephone`      | Telephone number               |     | ✅  |
+| `url`            | URL                            |     |     |
+| `company`        | Company reference              |     | ✅  |
+| `contact`        | Contact reference              |     |     |
+| `product`        | Product reference              |     |     |
+| `user`           | User reference                 |     |     |
 
 ```php
 $types = Teamleader::customFields()->getAvailableTypes();
@@ -360,8 +385,8 @@ $fieldId = $response['data']['id'];
 
 // 2. Use it when creating a contact
 $contact = Teamleader::contacts()->create([
-    'first_name' => 'Jane',
-    'last_name'  => 'Doe',
+    'first_name'    => 'Jane',
+    'last_name'     => 'Doe',
     'custom_fields' => [
         ['id' => $fieldId, 'value' => 'https://linkedin.com/in/janedoe']
     ],
@@ -430,14 +455,15 @@ class SyncCustomFieldsCommand extends Command
 
     public function handle(): void
     {
-        $contexts = ['contact', 'company', 'deal', 'project', 'invoice', 'subscription'];
+        $page = 1;
 
-        foreach ($contexts as $context) {
-            $this->info("Syncing {$context} custom fields...");
+        do {
+            $response = Teamleader::customFields()->list([], [
+                'page_size'   => 100,
+                'page_number' => $page,
+            ]);
 
-            $fields = Teamleader::customFields()->forContext($context);
-
-            foreach ($fields['data'] as $fieldData) {
+            foreach ($response['data'] as $fieldData) {
                 \App\Models\CustomField::updateOrCreate(
                     ['teamleader_id' => $fieldData['id']],
                     [
@@ -450,7 +476,10 @@ class SyncCustomFieldsCommand extends Command
                     ]
                 );
             }
-        }
+
+            $hasMore = count($response['data']) === 100;
+            $page++;
+        } while ($hasMore);
 
         $this->info('Custom fields synced successfully!');
     }
@@ -567,3 +596,5 @@ $contact = Teamleader::contacts()->create([
 
 - [[Usage]] — General SDK usage
 - [[Filtering]] — Advanced filtering techniques
+
+--_
