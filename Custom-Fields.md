@@ -8,22 +8,22 @@ The Webhooks resource allows you to register and manage webhooks for real-time n
 
 ## Navigation
 
-- [[#Endpoint]]
-- [[#Capabilities]]
-- [[#Available Methods]]
-    - [[#list]]
-    - [[#register]]
-    - [[#unregister]]
-- [[#Helper Methods]]
-- [[#Event Types]]
-- [[#Response Structure]]
-- [[#Webhook Payload]]
-- [[#Usage Examples]]
-- [[#Common Use Cases]]
-- [[#Best Practices]]
-- [[#Error Handling]]
-- [[#Webhook Verification]]
-- [[#Related Resources]]
+- [Endpoint](#endpoint)
+- [Capabilities](#capabilities)
+- [Available Methods](#available-methods)
+    - [list()](#list)
+    - [register()](#register)
+    - [unregister()](#unregister)
+- [Helper Methods](#helper-methods)
+- [Event Types](#event-types)
+- [Response Structure](#response-structure)
+- [Webhook Payload](#webhook-payload)
+- [Usage Examples](#usage-examples)
+- [Common Use Cases](#common-use-cases)
+- [Best Practices](#best-practices)
+- [Error Handling](#error-handling)
+- [Webhook Verification](#webhook-verification)
+- [Related Resources](#related-resources)
 
 ## Endpoint
 
