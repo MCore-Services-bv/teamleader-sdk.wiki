@@ -1,487 +1,565 @@
-# Custom Fields
+# Webhooks
 
-Manage custom field definitions in Teamleader Focus.
+Manage webhooks for real-time event notifications in Teamleader Focus.
 
 ## Overview
 
-The Custom Fields resource provides access to custom field definitions in your Teamleader account. Custom fields allow you to extend standard Teamleader objects (contacts, companies, deals, etc.) with your own data fields.
-
-As of January 2026, the API supports **creating** custom field definitions programmatically. The `create` endpoint requires the `settings` OAuth scope.
+The Webhooks resource allows you to register and manage webhooks for real-time notifications when events occur in Teamleader. Webhooks enable your application to respond immediately to changes like new invoices, updated deals, or created contacts without constantly polling the API.
 
 ## Navigation
 
-- [Endpoint](#endpoint)
-- [Capabilities](#capabilities)
-- [Available Methods](#available-methods)
-    - [list()](#list)
-    - [info()](#info)
-    - [create()](#create)
-- [Helper Methods](#helper-methods)
-- [Filters](#filters)
-- [Available Contexts](#available-contexts)
-- [Field Types](#field-types)
-- [Response Structure](#response-structure)
-- [Usage Examples](#usage-examples)
-- [Common Use Cases](#common-use-cases)
-- [Best Practices](#best-practices)
-- [Error Handling](#error-handling)
-- [Related Resources](#related-resources)
+- [[#Endpoint]]
+- [[#Capabilities]]
+- [[#Available Methods]]
+    - [[#list]]
+    - [[#register]]
+    - [[#unregister]]
+- [[#Helper Methods]]
+- [[#Event Types]]
+- [[#Response Structure]]
+- [[#Webhook Payload]]
+- [[#Usage Examples]]
+- [[#Common Use Cases]]
+- [[#Best Practices]]
+- [[#Error Handling]]
+- [[#Webhook Verification]]
+- [[#Related Resources]]
 
 ## Endpoint
 
-`customFieldDefinitions`
+`webhooks`
 
 ## Capabilities
 
-| Feature     | Supported |
-|-------------|-----------|
-| Pagination  | ✅ Supported (page size + number) |
-| Filtering   | ✅ Supported |
-| Sorting     | ✅ Supported (label, context) |
-| Sideloading | ❌ Not Supported |
-| Creation    | ✅ Supported (requires `settings` scope) |
-| Update      | ❌ Not Supported |
-| Deletion    | ❌ Not Supported |
+- **Pagination**: ❌ Not Supported
+- **Filtering**: ❌ Not Supported
+- **Sorting**: ❌ Not Supported
+- **Sideloading**: ❌ Not Supported
+- **Creation**: ✅ Supported (via `register()`)
+- **Update**: ❌ Not Supported
+- **Deletion**: ✅ Supported (via `unregister()`)
+
+---
 
 ## Available Methods
 
 ### `list()`
 
-Get all custom field definitions with optional filtering and pagination.
-
-**Parameters:**
-- `filters` (array): Filters to apply — see [Filters](#filters)
-- `options` (array): Pagination options
-
-| Option        | Type | Default | Description                          |
-|---------------|------|---------|--------------------------------------|
-| `page_size`   | int  | `20`    | Number of results per page (max 100) |
-| `page_number` | int  | `1`     | Page number to retrieve              |
-
-> **Important:** The Teamleader API defaults to a page size of 20. If you have more than 20 custom fields, you must paginate to retrieve all of them. Use `page_size: 100` and loop until a page returns fewer results than requested.
+Get all registered webhooks, ordered by URL.
 
 **Example:**
 ```php
 use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
-// Get all custom fields (first page of 20)
-$customFields = Teamleader::customFields()->list();
+$webhooks = Teamleader::webhooks()->list();
 
-// Get custom fields for contacts
-$contactFields = Teamleader::customFields()->list([
-    'context' => 'contact'
-]);
-
-// Get specific fields by UUID
-$fields = Teamleader::customFields()->list([
-    'ids' => ['uuid-1', 'uuid-2']
-]);
-
-// Paginate through all custom fields
-$allFields = [];
-$page = 1;
-
-do {
-    $response = Teamleader::customFields()->list([], [
-        'page_size'   => 100,
-        'page_number' => $page,
-    ]);
-
-    $allFields = array_merge($allFields, $response['data']);
-    $hasMore   = count($response['data']) === 100;
-    $page++;
-} while ($hasMore);
+foreach ($webhooks['data'] as $webhook) {
+    echo "URL: {$webhook['url']}\n";
+    echo "Types: " . implode(', ', $webhook['types']) . "\n";
+}
 ```
 
 ---
 
-### `info()`
+### `register()`
 
-Get detailed information about a specific custom field definition.
+Register a new webhook for specific event types.
 
 **Parameters:**
-- `id` (string): Custom field UUID
+- `url` (string, required): Your webhook URL — must use HTTPS
+- `types` (array, required): Array of event type strings to subscribe to
 
 **Example:**
 ```php
-$field = Teamleader::customFields()->info('field-uuid');
-
-$fieldName = $field['data']['label'];
-$fieldType = $field['data']['type'];
+Teamleader::webhooks()->register(
+    'https://example.com/webhooks/teamleader',
+    [
+        'invoice.booked',
+        'invoice.sent',
+        'invoice.paymentRegistered',
+    ]
+);
 ```
 
 ---
 
-### `create()`
+### `unregister()`
 
-Create a new custom field definition. Requires the `settings` OAuth scope.
+Remove specific event types from a registered webhook. Both `url` and `types` are required.
 
 **Parameters:**
-- `data` (array): Field definition data
+- `url` (string, required): The webhook URL to unregister from
+- `types` (array, required): Array of event type strings to remove
 
-**Required keys:**
-
-| Key       | Type   | Description                                        |
-|-----------|--------|----------------------------------------------------|
-| `label`   | string | Display label for the custom field                 |
-| `type`    | string | Field type — see [Field Types](#field-types)       |
-| `context` | string | Entity context — see [Available Contexts](#available-contexts) |
-
-**Optional keys:**
-
-| Key                          | Type     | Applies to                                                               |
-|------------------------------|----------|--------------------------------------------------------------------------|
-| `configuration.options`      | string[] | `single_select`, `multi_select` only                                     |
-| `configuration.default_value`| mixed    | `auto_increment` only                                                    |
-| `configuration.searchable`   | bool     | `single_line`, `company`, `integer`, `number`, `auto_increment`, `email`, `telephone` |
-
-**Returns:** `data.id` and `data.type` of the newly created field (HTTP 201).
-
-**Examples:**
-
+**Example:**
 ```php
-// Create a simple text field on contacts
-$field = Teamleader::customFields()->create([
-    'label'   => 'VAT Number',
-    'type'    => 'single_line',
-    'context' => 'contact',
-]);
+// Remove specific event types from a webhook
+Teamleader::webhooks()->unregister(
+    'https://example.com/webhooks/teamleader',
+    ['invoice.booked', 'invoice.sent']
+);
 
-$newFieldId = $field['data']['id'];
+// Remove all event types (effectively deletes the webhook)
+$webhooks = Teamleader::webhooks()->list();
+$url = 'https://example.com/webhooks/teamleader';
 
-// Create a searchable text field
-$field = Teamleader::customFields()->create([
-    'label'         => 'Reference Code',
-    'type'          => 'single_line',
-    'context'       => 'deal',
-    'configuration' => [
-        'searchable' => true,
-    ],
-]);
-
-// Create a single-select dropdown with options
-$field = Teamleader::customFields()->create([
-    'label'         => 'Lead Source',
-    'type'          => 'single_select',
-    'context'       => 'deal',
-    'configuration' => [
-        'options' => ['Referral', 'Website', 'Cold Call', 'Event'],
-    ],
-]);
-
-// Create an auto-incrementing field
-$field = Teamleader::customFields()->create([
-    'label'         => 'Customer Number',
-    'type'          => 'auto_increment',
-    'context'       => 'company',
-    'configuration' => [
-        'default_value' => 1000,
-    ],
-]);
-```
-
-**Validation errors thrown by the SDK:**
-
-```php
-// Missing required field
-Teamleader::customFields()->create([
-    'type'    => 'single_line',
-    'context' => 'contact',
-    // label missing — throws InvalidArgumentException
-]);
-
-// Invalid type
-Teamleader::customFields()->create([
-    'label'   => 'Test',
-    'type'    => 'auto_number', // invalid — correct value is 'auto_increment'
-    'context' => 'contact',
-]);
-
-// Invalid configuration key for type
-Teamleader::customFields()->create([
-    'label'         => 'Test',
-    'type'          => 'date',
-    'context'       => 'contact',
-    'configuration' => [
-        'options' => ['A', 'B'], // invalid — 'options' only for single_select / multi_select
-    ],
-]);
+foreach ($webhooks['data'] as $webhook) {
+    if ($webhook['url'] === $url) {
+        Teamleader::webhooks()->unregister($url, $webhook['types']);
+        break;
+    }
+}
 ```
 
 ---
 
 ## Helper Methods
 
-### Context-Specific Methods
+### `getAvailableEventTypes()`
+
+Returns the full list of valid event type strings.
 
 ```php
-$fields = Teamleader::customFields()->forContacts();
-$fields = Teamleader::customFields()->forCompanies();
-$fields = Teamleader::customFields()->forDeals();
-$fields = Teamleader::customFields()->forProjects();
-$fields = Teamleader::customFields()->forInvoices();
-$fields = Teamleader::customFields()->forProducts();
-$fields = Teamleader::customFields()->forMilestones();
-$fields = Teamleader::customFields()->forTickets();
-$fields = Teamleader::customFields()->forSubscriptions();
+$allTypes = Teamleader::webhooks()->getAvailableEventTypes();
 ```
 
-> **Note:** These helper methods fetch page 1 with the default page size. For accounts with more than 20 custom fields per context, use `list()` directly with pagination options.
+### `getEventTypesByCategory()`
 
-### Type-Specific Methods
+Filter event types by their category prefix.
 
 ```php
-$selectFields = Teamleader::customFields()->byType('single_select');
-$textFields   = Teamleader::customFields()->byType('single_line');
-$dateFields   = Teamleader::customFields()->byType('date');
+$receiptTypes = Teamleader::webhooks()->getEventTypesByCategory('receipt');
+// ['receipt.added', 'receipt.approved', 'receipt.deleted', ...]
 ```
 
-### ID-Based Methods
+### Category Shortcut Helpers
 
 ```php
-$fields = Teamleader::customFields()->byIds([
-    'field-uuid-1',
-    'field-uuid-2'
-]);
-```
+// invoice + incomingInvoice events combined
+$invoiceTypes = Teamleader::webhooks()->getInvoiceEventTypes();
 
-### Type Capability Checks
+// creditNote + incomingCreditNote events combined
+$creditNoteTypes = Teamleader::webhooks()->getCreditNoteEventTypes();
 
-```php
-// Does this type use an options list?
-Teamleader::customFields()->typeHasOptions('single_select'); // true
-Teamleader::customFields()->typeHasOptions('single_line');   // false
+// deal events
+$dealTypes = Teamleader::webhooks()->getDealEventTypes();
 
-// Does this type support the searchable flag?
-Teamleader::customFields()->typeIsSearchable('single_line'); // true
-Teamleader::customFields()->typeIsSearchable('date');        // false
+// contact events
+$contactTypes = Teamleader::webhooks()->getContactEventTypes();
 
-// Is this type a reference to another entity?
-Teamleader::customFields()->typeIsReference('company'); // true
-Teamleader::customFields()->typeIsReference('date');    // false
-```
+// company events
+$companyTypes = Teamleader::webhooks()->getCompanyEventTypes();
 
----
+// project + nextgenProject events combined
+$projectTypes = Teamleader::webhooks()->getProjectEventTypes();
 
-## Filters
+// task + nextgenTask events combined
+$taskTypes = Teamleader::webhooks()->getTaskEventTypes();
 
-### `ids`
-Filter by specific custom field UUIDs.
+// ticket + ticketMessage events combined
+$ticketTypes = Teamleader::webhooks()->getTicketEventTypes();
 
-```php
-$fields = Teamleader::customFields()->list([
-    'ids' => ['field-uuid-1', 'field-uuid-2']
-]);
-```
-
-### `context`
-Filter by the entity context where the custom field is used.
-
-**Valid values:** `contact`, `company`, `deal`, `project`, `milestone`, `product`, `invoice`, `subscription`, `ticket`
-
-```php
-$fields = Teamleader::customFields()->list(['context' => 'deal']);
+// timeTracking events
+$timeTrackingTypes = Teamleader::webhooks()->getTimeTrackingEventTypes();
 ```
 
 ---
 
-## Available Contexts
+## Event Types
 
-| Context        | Description              |
-|----------------|--------------------------|
-| `contact`      | Contact custom fields    |
-| `company`      | Company custom fields    |
-| `deal`         | Deal custom fields       |
-| `project`      | Project custom fields    |
-| `milestone`    | Milestone custom fields  |
-| `product`      | Product custom fields    |
-| `invoice`      | Invoice custom fields    |
-| `subscription` | Subscription custom fields |
-| `ticket`       | Ticket custom fields     |
+### Account Events
 
-```php
-$contexts = Teamleader::customFields()->getAvailableContexts();
-```
+- `account.deactivated`
+- `account.deleted`
 
----
+### Call Events
 
-## Field Types
+- `call.added`
+- `call.completed`
+- `call.deleted`
+- `call.updated`
 
-| Type             | Description                    | Supports options | Supports searchable |
-|------------------|--------------------------------|:---:|:---:|
-| `single_line`    | Single line text               |     | ✅  |
-| `multi_line`     | Multi-line text                |     |     |
-| `single_select`  | Dropdown (one value)           | ✅  |     |
-| `multi_select`   | Dropdown (multiple values)     | ✅  |     |
-| `date`           | Date field                     |     |     |
-| `money`          | Money / currency field         |     |     |
-| `auto_increment` | Auto-incrementing number       |     | ✅  |
-| `integer`        | Integer number                 |     | ✅  |
-| `number`         | Decimal number                 |     | ✅  |
-| `boolean`        | Boolean (yes/no)               |     |     |
-| `email`          | Email address                  |     | ✅  |
-| `telephone`      | Telephone number               |     | ✅  |
-| `url`            | URL                            |     |     |
-| `company`        | Company reference              |     | ✅  |
-| `contact`        | Contact reference              |     |     |
-| `product`        | Product reference              |     |     |
-| `user`           | User reference                 |     |     |
+### Company Events
 
-```php
-$types = Teamleader::customFields()->getAvailableTypes();
-```
+- `company.added`
+- `company.deleted`
+- `company.updated`
+
+### Contact Events
+
+- `contact.added`
+- `contact.deleted`
+- `contact.linkedToCompany`
+- `contact.unlinkedFromCompany`
+- `contact.updatedLinkToCompany`
+- `contact.updated`
+
+### Credit Note Events
+
+- `creditNote.booked`
+- `creditNote.deleted`
+- `creditNote.peppolSubmissionFailed`
+- `creditNote.peppolSubmissionSucceeded`
+- `creditNote.sent`
+- `creditNote.updated`
+
+### Deal Events
+
+- `deal.created`
+- `deal.deleted`
+- `deal.lost`
+- `deal.moved`
+- `deal.updated`
+- `deal.won`
+
+### Incoming Credit Note Events
+
+- `incomingCreditNote.added`
+- `incomingCreditNote.approved`
+- `incomingCreditNote.bookkeepingSubmissionFailed`
+- `incomingCreditNote.bookkeepingSubmissionSucceeded`
+- `incomingCreditNote.deleted`
+- `incomingCreditNote.refused`
+- `incomingCreditNote.updated`
+
+### Incoming Invoice Events
+
+- `incomingInvoice.added`
+- `incomingInvoice.approved`
+- `incomingInvoice.bookkeepingSubmissionFailed`
+- `incomingInvoice.bookkeepingSubmissionSucceeded`
+- `incomingInvoice.deleted`
+- `incomingInvoice.refused`
+- `incomingInvoice.updated`
+
+### Invoice Events
+
+- `invoice.booked`
+- `invoice.deleted`
+- `invoice.drafted`
+- `invoice.paymentRegistered`
+- `invoice.paymentRemoved`
+- `invoice.peppolSubmissionFailed`
+- `invoice.peppolSubmissionSucceeded`
+- `invoice.sent`
+- `invoice.updated`
+
+### Meeting Events
+
+- `meeting.completed`
+- `meeting.created`
+- `meeting.deleted`
+- `meeting.updated`
+
+### Milestone Events
+
+- `milestone.created`
+- `milestone.updated`
+
+### Next-gen Project Events
+
+- `nextgenProject.closed`
+- `nextgenProject.created`
+- `nextgenProject.deleted`
+- `nextgenProject.updated`
+
+### Next-gen Task Events
+
+- `nextgenTask.completed`
+- `nextgenTask.created`
+- `nextgenTask.deleted`
+- `nextgenTask.updated`
+
+### Product Events
+
+- `product.added`
+- `product.deleted`
+- `product.updated`
+
+### Project Events
+
+- `project.created`
+- `project.deleted`
+- `project.updated`
+
+### Receipt Events
+
+- `receipt.added`
+- `receipt.approved`
+- `receipt.bookkeepingSubmissionFailed`
+- `receipt.bookkeepingSubmissionSucceeded`
+- `receipt.deleted`
+- `receipt.refused`
+- `receipt.updated`
+
+### Subscription Events
+
+- `subscription.added`
+- `subscription.deactivated`
+- `subscription.deleted`
+- `subscription.updated`
+
+### Task Events
+
+- `task.completed`
+- `task.created`
+- `task.deleted`
+- `task.updated`
+
+### Ticket Events
+
+- `ticket.closed`
+- `ticket.created`
+- `ticket.deleted`
+- `ticket.reopened`
+- `ticket.updated`
+- `ticketMessage.added`
+
+### Time Tracking Events
+
+- `timeTracking.added`
+- `timeTracking.deleted`
+- `timeTracking.updated`
+
+### User Events
+
+- `user.deactivated`
 
 ---
 
 ## Response Structure
 
-### `list()` / `info()` — Field Object
-
-```php
-[
-    'id'       => '74855f4a-2b61-429c-81d8-c79ad3675a76',
-    'context'  => 'company',
-    'type'     => 'single_select',
-    'label'    => 'Industry',
-    'group'    => 'Company Details',    // string or null
-    'required' => false,
-    'configuration' => [
-        // Only present for single_select and multi_select:
-        'options' => [
-            ['id' => 'uuid', 'value' => 'Technology'],
-            ['id' => 'uuid', 'value' => 'Retail'],
-        ],
-        'extra_option_allowed' => true,
-    ],
-]
-```
-
-### `create()` — Response
+### `list()` Response
 
 ```php
 [
     'data' => [
-        'id'   => 'eab232c6-49b2-4b7e-a977-5e1148dad471',
-        'type' => 'customFieldDefinition',
-    ]
+        [
+            'url'   => 'https://example.com/webhooks/teamleader',
+            'types' => [
+                'invoice.booked',
+                'invoice.sent',
+                'invoice.paymentRegistered',
+            ],
+        ],
+    ],
 ]
 ```
+
+### `register()` / `unregister()` Response
+
+Both return an empty array on success (HTTP 204 No Content).
+
+---
+
+## Webhook Payload
+
+When an event fires, Teamleader POSTs a JSON payload to your URL. The actual payload structure is:
+
+```json
+{
+    "type": "company.updated",
+    "subject": {
+        "type": "company",
+        "id": "entity-uuid"
+    },
+    "account": {
+        "type": "account",
+        "id": "account-uuid"
+    }
+}
+```
+
+> **Note:** The entity ID is at `subject.id`, not `data.id`. The `subject.type` field matches the entity category (e.g. `company`, `contact`, `invoice`). There is no `meta.timestamp` field in the payload — use your own server timestamp if you need to track delivery time.
 
 ---
 
 ## Usage Examples
 
-### Create and Immediately Use a Custom Field
+### Register for all invoice events
 
 ```php
-// 1. Create the field
-$response = Teamleader::customFields()->create([
-    'label'   => 'LinkedIn URL',
-    'type'    => 'url',
-    'context' => 'contact',
-]);
+$types = Teamleader::webhooks()->getInvoiceEventTypes();
 
-$fieldId = $response['data']['id'];
+Teamleader::webhooks()->register('https://myapp.com/webhooks/teamleader', $types);
+```
 
-// 2. Use it when creating a contact
-$contact = Teamleader::contacts()->create([
-    'first_name'    => 'Jane',
-    'last_name'     => 'Doe',
-    'custom_fields' => [
-        ['id' => $fieldId, 'value' => 'https://linkedin.com/in/janedoe']
-    ],
+### Register for Peppol submission results only
+
+```php
+Teamleader::webhooks()->register('https://myapp.com/webhooks/teamleader', [
+    'invoice.peppolSubmissionSucceeded',
+    'invoice.peppolSubmissionFailed',
+    'creditNote.peppolSubmissionSucceeded',
+    'creditNote.peppolSubmissionFailed',
 ]);
 ```
 
-### Build Dynamic Forms
+### Register for multiple resource types
 
 ```php
-$customFields = Teamleader::customFields()->forContacts();
+Teamleader::webhooks()->register(
+    'https://myapp.com/webhooks/teamleader',
+    [
+        'invoice.booked',
+        'deal.won',
+        'deal.lost',
+        'ticket.created',
+        'contact.added',
+    ]
+);
+```
 
-$formFields = [];
-foreach ($customFields['data'] as $field) {
-    $formFields[] = [
-        'name'     => 'custom_' . $field['id'],
-        'label'    => $field['label'],
-        'type'     => $field['type'],
-        'required' => $field['required'],
-        'options'  => $field['configuration']['options'] ?? [],
-    ];
+### List registered webhooks
+
+```php
+$webhooks = Teamleader::webhooks()->list();
+
+foreach ($webhooks['data'] as $webhook) {
+    echo "Webhook URL: {$webhook['url']}\n";
+    echo "Listening to " . count($webhook['types']) . " event types\n\n";
 }
 ```
 
-### Validate Custom Field Values
+### Handle webhook payload in Laravel
 
 ```php
-$field = Teamleader::customFields()->info($fieldId);
-$fieldData = $field['data'];
+// routes/web.php or a controller
+Route::post('/webhooks/teamleader', function (Request $request) {
+    $payload   = $request->json()->all();
+    $eventType = $payload['type'];
+    $id        = $payload['subject']['id']; // Note: subject.id, not data.id
 
-if ($fieldData['required'] && empty($value)) {
-    throw new \Exception("Field {$fieldData['label']} is required");
+    Log::info('Webhook received', ['type' => $eventType, 'id' => $id]);
+
+    switch ($eventType) {
+        case 'invoice.booked':
+            handleInvoiceBooked($id);
+            break;
+        case 'invoice.peppolSubmissionFailed':
+            handlePeppolFailure($id);
+            break;
+        case 'deal.won':
+            handleDealWon($id);
+            break;
+        case 'ticket.created':
+            handleTicketCreated($id);
+            break;
+    }
+
+    return response()->json(['status' => 'received'], 200);
+});
+```
+
+### Dynamic registration from config
+
+```php
+$eventTypes = config('teamleader.webhook_events', [
+    'invoice.booked',
+    'invoice.paymentRegistered',
+]);
+
+$webhookUrl = config('app.url') . '/webhooks/teamleader';
+
+try {
+    Teamleader::webhooks()->register($webhookUrl, $eventTypes);
+    Log::info('Webhook registered successfully');
+} catch (Exception $e) {
+    Log::error('Webhook registration failed: ' . $e->getMessage());
 }
+```
 
-if ($fieldData['type'] === 'single_select') {
-    $validOptions = array_column($fieldData['configuration']['options'], 'value');
-    if (! in_array($value, $validOptions)) {
-        throw new \Exception("Invalid option for {$fieldData['label']}");
+---
+
+## Common Use Cases
+
+### 1. Real-time Invoice Notifications
+
+```php
+class InvoiceWebhookHandler
+{
+    public function handle(array $payload): void
+    {
+        $eventType = $payload['type'];
+        $invoiceId = $payload['subject']['id']; // Note: subject.id, not data.id
+
+        switch ($eventType) {
+            case 'invoice.booked':
+                $this->handleInvoiceBooked($invoiceId);
+                break;
+            case 'invoice.sent':
+                $this->handleInvoiceSent($invoiceId);
+                break;
+            case 'invoice.paymentRegistered':
+                $this->handlePaymentReceived($invoiceId);
+                break;
+            case 'invoice.peppolSubmissionFailed':
+                $this->handlePeppolFailure($invoiceId);
+                break;
+        }
+    }
+
+    private function handleInvoiceBooked(string $invoiceId): void
+    {
+        $invoice = Teamleader::invoices()->info($invoiceId);
+
+        DB::table('invoices')->insert([
+            'teamleader_id'  => $invoiceId,
+            'invoice_number' => $invoice['data']['invoice_number'],
+            'created_at'     => now(),
+        ]);
+
+        Notification::send(
+            User::admins()->get(),
+            new InvoiceBookedNotification($invoice['data'])
+        );
+    }
+
+    private function handlePeppolFailure(string $invoiceId): void
+    {
+        $invoice = Teamleader::invoices()->info($invoiceId);
+
+        Log::error('Peppol submission failed', [
+            'invoice_id'     => $invoiceId,
+            'invoice_number' => $invoice['data']['invoice_number'],
+            'peppol_status'  => $invoice['data']['peppol_status'] ?? null,
+        ]);
+
+        Notification::send(
+            User::billingTeam()->get(),
+            new PeppolFailureNotification($invoice['data'])
+        );
     }
 }
 ```
 
-### Cache Custom Fields
+### 2. Deal Pipeline Automation
 
 ```php
-use Illuminate\Support\Facades\Cache;
-
-class CustomFieldService
+class DealWebhookHandler
 {
-    public function getFieldsForContext(string $context): array
+    public function handle(array $payload): void
     {
-        return Cache::remember("custom_fields.{$context}", 7200, function () use ($context) {
-            return Teamleader::customFields()->forContext($context);
-        });
+        $eventType = $payload['type'];
+        $dealId    = $payload['subject']['id']; // Note: subject.id, not data.id
+
+        if ($eventType === 'deal.won') {
+            $this->handleDealWon($dealId);
+        } elseif ($eventType === 'deal.lost') {
+            $this->handleDealLost($dealId);
+        }
     }
-}
-```
 
-### Sync Custom Fields to Local Database
-
-```php
-use Illuminate\Console\Command;
-
-class SyncCustomFieldsCommand extends Command
-{
-    protected $signature = 'teamleader:sync-custom-fields';
-
-    public function handle(): void
+    private function handleDealWon(string $dealId): void
     {
-        $page = 1;
+        $deal = Teamleader::deals()->info($dealId);
 
-        do {
-            $response = Teamleader::customFields()->list([], [
-                'page_size'   => 100,
-                'page_number' => $page,
-            ]);
+        Teamleader::projects()->create([
+            'title'    => 'Project: ' . $deal['data']['title'],
+            'customer' => $deal['data']['lead']['customer'],
+        ]);
 
-            foreach ($response['data'] as $fieldData) {
-                \App\Models\CustomField::updateOrCreate(
-                    ['teamleader_id' => $fieldData['id']],
-                    [
-                        'label'       => $fieldData['label'],
-                        'type'        => $fieldData['type'],
-                        'context'     => $fieldData['context'],
-                        'required'    => $fieldData['required'] ?? false,
-                        'options'     => json_encode($fieldData['configuration']['options'] ?? []),
-                        'group_label' => $fieldData['group'] ?? null,
-                    ]
-                );
-            }
-
-            $hasMore = count($response['data']) === 100;
-            $page++;
-        } while ($hasMore);
-
-        $this->info('Custom fields synced successfully!');
+        $this->notifySalesTeam($deal['data']);
     }
 }
 ```
@@ -490,52 +568,41 @@ class SyncCustomFieldsCommand extends Command
 
 ## Best Practices
 
-### 1. Cache Custom Field Definitions
+### 1. Webhook Delivery
 
-Custom fields rarely change, so cache them aggressively:
+- Teamleader will retry failed webhooks
+- Always return HTTP 200 to acknowledge receipt
+- Process webhooks asynchronously using Laravel queues to avoid timeouts
 
-```php
-// Good: cache for 2 hours
-$fields = Cache::remember('custom_fields.contact', 7200, fn () =>
-    Teamleader::customFields()->forContacts()
-);
-```
+### 2. HTTPS Required
 
-### 2. Use Helper Methods for Context Filtering
+Webhook URLs must use HTTPS.
 
-```php
-// Preferred
-$contactFields = Teamleader::customFields()->forContacts();
+### 3. Event Ordering
 
-// Also valid
-$contactFields = Teamleader::customFields()->list(['context' => 'contact']);
-```
+Events may not always arrive in chronological order. If ordering matters, record your own server timestamp on receipt.
 
-### 3. Validate Configuration Before Creating
+### 4. Adding Events to an Existing Webhook
 
-Use the SDK's type capability methods before building the `configuration` array:
+The API has no update endpoint. To add event types, unregister the current types and re-register the combined set:
 
 ```php
-$type = 'single_select';
+$url = 'https://example.com/webhooks/teamleader';
 
-$data = ['label' => 'Status', 'type' => $type, 'context' => 'deal'];
-
-if (Teamleader::customFields()->typeHasOptions($type)) {
-    $data['configuration']['options'] = ['Open', 'Won', 'Lost'];
+// Get current types
+$webhooks     = Teamleader::webhooks()->list();
+$currentTypes = [];
+foreach ($webhooks['data'] as $webhook) {
+    if ($webhook['url'] === $url) {
+        $currentTypes = $webhook['types'];
+        break;
+    }
 }
 
-$field = Teamleader::customFields()->create($data);
-```
-
-### 4. Handle Missing Fields Gracefully
-
-```php
-try {
-    $field = Teamleader::customFields()->info($fieldId);
-} catch (TeamleaderException $e) {
-    Log::warning("Custom field not found: {$fieldId}");
-    return null;
-}
+// Merge and re-register
+$newTypes = array_unique(array_merge($currentTypes, ['receipt.added', 'receipt.updated']));
+Teamleader::webhooks()->unregister($url, $currentTypes);
+Teamleader::webhooks()->register($url, $newTypes);
 ```
 
 ---
@@ -546,55 +613,76 @@ try {
 use McoreServices\TeamleaderSDK\Exceptions\TeamleaderException;
 
 try {
-    $field = Teamleader::customFields()->create([
-        'label'   => 'Test Field',
-        'type'    => 'single_line',
-        'context' => 'contact',
-    ]);
-} catch (\InvalidArgumentException $e) {
-    // SDK validation failed before the API was called
-    Log::error('Invalid custom field data: ' . $e->getMessage());
+    Teamleader::webhooks()->register(
+        'https://myapp.com/webhooks/teamleader',
+        ['invoice.booked']
+    );
+} catch (InvalidArgumentException $e) {
+    // Invalid URL, non-HTTPS, or unknown event type
+    Log::error('Webhook validation failed: ' . $e->getMessage());
 } catch (TeamleaderException $e) {
-    // API returned an error (e.g. missing settings scope)
-    Log::error('Teamleader API error', [
-        'message' => $e->getMessage(),
-        'code'    => $e->getCode(),
-    ]);
+    if ($e->getCode() === 422) {
+        Log::error('Webhook registration rejected by API');
+    }
+}
+
+try {
+    Teamleader::webhooks()->unregister(
+        'https://myapp.com/webhooks/teamleader',
+        ['invoice.booked']
+    );
+} catch (TeamleaderException $e) {
+    if ($e->getCode() === 404) {
+        Log::warning('Webhook was not registered');
+    }
 }
 ```
 
 ---
 
-## Working with Custom Field Values
+## Webhook Verification
 
-This resource manages field _definitions_. Set custom field values when creating or updating entities:
+### Security Considerations
+
+1. **HTTPS Only** — Webhook URLs must use HTTPS (enforced by the SDK)
+2. **IP Whitelist** — Consider whitelisting Teamleader's IP ranges at your firewall
+3. **Rate Limiting** — Protect your endpoint from abuse with throttling middleware
+4. **Idempotency** — The same event may be delivered more than once; use the entity ID to deduplicate
+
+### Recommended Endpoint Implementation
 
 ```php
-$customFields  = Teamleader::customFields()->forContacts();
-$industryField = $customFields['data'][0];
+class TeamleaderWebhookController extends Controller
+{
+    public function handle(Request $request): JsonResponse
+    {
+        // Verify content type
+        if ($request->header('Content-Type') !== 'application/json') {
+            return response()->json(['error' => 'Invalid content type'], 400);
+        }
 
-$contact = Teamleader::contacts()->create([
-    'first_name'    => 'John',
-    'last_name'     => 'Doe',
-    'custom_fields' => [
-        ['id' => $industryField['id'], 'value' => 'technology']
-    ],
-]);
+        $payload = $request->json()->all();
+
+        // Dispatch to a queued job to avoid timeout
+        ProcessTeamleaderWebhook::dispatch($payload);
+
+        return response()->json(['status' => 'received'], 200);
+    }
+}
 ```
 
 ---
 
 ## Related Resources
 
-- [[Contacts]] — Use custom fields with contacts
-- [[Companies]] — Use custom fields with companies
-- [[Deals]] — Use custom fields with deals
-- [[Projects]] — Use custom fields with projects
-- [[Invoices]] — Use custom fields with invoices
+- [[Invoices]] — Invoice events
+- [[Credit Notes]] — Credit note events, including Peppol
+- [[Deals]] — Deal events
+- [[Tickets]] — Ticket events
+- [[Contacts]] — Contact events
+- [[Companies]] — Company events
+- [[Receipts]] — Receipt events
 
 ## See Also
 
-- [[Usage]] — General SDK usage
-- [[Filtering]] — Advanced filtering techniques
-
---_
+- [[Usage Guide]] — General SDK usage
