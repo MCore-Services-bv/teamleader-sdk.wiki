@@ -290,6 +290,6 @@ try {
 
 ## Related Resources
 
-- [[Day-Off-Types]] — Provides the `leaveTypeId` used in all import calls
+- [[Day Off Types]] — Provides the `leaveTypeId` used in all import calls
 - [[Users]] — `listDaysOff()` reads leave records; UUIDs retrieved here are used in `bulkDelete()`
-- [[Closing-Days]] — Company-wide closure dates (not per-user leave)
+- [[Closing Days]] — Company-wide closure dates (not per-user leave)
