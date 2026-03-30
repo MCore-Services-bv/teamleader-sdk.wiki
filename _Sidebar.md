@@ -13,7 +13,7 @@
 - [[Sideloading]]
 
 ### 📖 Reference
-- [[Error Codes]]
+- [[Errors]]
 
 ---
 
