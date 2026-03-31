@@ -250,8 +250,8 @@ try {
 
 ## Related Resources
 
-- [[Call-Outcomes]] — Outcome definitions used in `complete()`
+- [[Call Outcomes]] — Outcome definitions used in `complete()`
 - [[Meetings]] — Meeting activities
-- [[Calendar-Events]] — Generic calendar events
+- [[Calendar Events]] — Generic calendar events
 - [[Companies]] — Calls are linked to companies via `relates_to`
 - [[Users]] — Call assignees
