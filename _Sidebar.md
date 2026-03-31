@@ -78,7 +78,7 @@
   - [[External Parties]]
   - [[Project Lines]]
   - [[Groups]]
-  - [[Tasks]]
+  - [[Project Tasks]]
   - [[Materials]]
 
 **Legacy Projects**
