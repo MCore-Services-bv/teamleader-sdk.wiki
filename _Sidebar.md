@@ -100,10 +100,17 @@
   - [[Time Tracking]]
   - [[Timers]]
 
+**Tickets**
+  - [[Tickets]]
+  - [[Ticket Status]]
+
 **Files**
   - [[Files]]
 
-**System**
+**Templates**
+  - [[Mail Templates]]
+
+**Other**
   - [[Webhooks]]
   - [[Cloud Platforms]]
   - [[Accounts]]
