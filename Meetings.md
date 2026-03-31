@@ -277,8 +277,8 @@ try {
 ## Related Resources
 
 - [[Calls]] — Phone-call activities
-- [[Calendar-Events]] — Generic calendar events
-- [[Activity-Types]] — Meeting type categorisation
+- [[Calendar Events]] — Generic calendar events
+- [[Activity Types]] — Meeting type categorisation
 - [[Companies]] — Meeting customer reference
 - [[Contacts]] — Meeting attendees and customer reference
 - [[Users]] — Meeting attendees
