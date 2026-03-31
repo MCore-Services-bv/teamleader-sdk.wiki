@@ -75,9 +75,15 @@
 
 **Projects**
   - [[Projects]]
+  - [[External Parties]]
   - [[Project Lines]]
-  - [[Project Tasks]]
+  - [[Groups]]
+  - [[Tasks]]
   - [[Materials]]
+
+**Legacy Projects**
+  - [[Legacy Projects]]
+  - [[Legacy Milestones]]
 
 **Planning**
   - [[Reservations]]
