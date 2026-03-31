@@ -253,6 +253,6 @@ return Teamleader::authorize();
 ## Related
 
 - [[Home]] — SDK overview and all resource links
-- [Teamleader Marketplace](https://marketplace.teamleader.eu/) — manage OAuth app credentials
+- [Teamleader Developers](https://developer.focus.teamleader.eu/docs/introduction) — manage OAuth app credentials
 - [Laravel Encryption](https://laravel.com/docs/encryption) — `APP_KEY` and encrypted casts
 - [Redis Security](https://redis.io/docs/management/security/) — TLS, passwords, ACLs
