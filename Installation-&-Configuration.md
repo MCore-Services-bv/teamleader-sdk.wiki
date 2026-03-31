@@ -42,6 +42,7 @@ The SDK uses OAuth 2.0. You need a Teamleader Marketplace application to get you
 3. Set the **Redirect URI** to `https://your-app.com/teamleader/callback` — this must match `TEAMLEADER_REDIRECT_URI` in your `.env` exactly.
 4. Copy the **Client ID** and **Client Secret** from the app detail page.
 5. Fill in the remaining (required) fields.
+6. Click the button to save changes, unless making your app public you don't need to request publication.
 
 > For local development, `APP_URL` is typically `http://localhost` or `http://127.0.0.1:8000`. Teamleader accepts `http://` redirect URIs for local development only.
 
@@ -197,7 +198,7 @@ Or from the command line:
 php artisan teamleader:token --revoke
 ```
 
-After revoking, also disconnect the integration in [Teamleader Marketplace](https://marketplace.teamleader.eu/) to invalidate the OAuth tokens server-side.
+After revoking, also remove the redirect URI from the integration in [Teamleader Developers Portal](https://developer.focus.teamleader.eu/integrations) to invalidate the OAuth tokens server-side. Please note that created integration cannot be removed.
 
 ---
 
