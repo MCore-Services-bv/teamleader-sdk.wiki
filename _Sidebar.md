@@ -11,6 +11,7 @@
 ### 🔧 Guides
 - [[Filtering]]
 - [[Sideloading]]
+- [[Security]]
 
 ### 📖 Reference
 - [[Errors]]
@@ -19,28 +20,28 @@
 
 ### 🗂️ Resource Docs
 
-**General**
-  - [[Departments]]
-  - [[Users]]
-  - [[Teams]]
-  - [[Custom Fields]]
-  - [[Work Types]]
-  - [[Document Templates]]
-  - [[Currencies]]
-  - [[Notes]]
-  - [[Email Tracking]]
-  - [[Closing Days]]
-  - [[Day Off Types]]
-  - [[Days Off]]
+#### General
+- [[Departments]]
+- [[Users]]
+- [[Teams]]
+- [[Custom Fields]]
+- [[Work Types]]
+- [[Document Templates]]
+- [[Currencies]]
+- [[Notes]]
+- [[Email Tracking]]
+- [[Closing Days]]
+- [[Day Off Types]]
+- [[Days Off]]
 
-**CRM**
+#### CRM
   - [[Companies]]
   - [[Contacts]]
   - [[Business Types]]
   - [[Tags]]
   - [[Addresses]]
 
-**Deals & Sales**
+#### Deals & Sales
   - [[Deals]]
   - [[Quotations]]
   - [[Orders]]
@@ -49,14 +50,14 @@
   - [[Deal Sources]]
   - [[Lost Reasons]]
 
-**Calendar**
+#### Calendar
   - [[Meetings]]
   - [[Calls]]
   - [[Call Outcomes]]
   - [[Calendar Events]]
   - [[Activity Types]]
 
-**Invoicing**
+#### Invoicing
   - [[Invoices]]
   - [[Credit Notes]]
   - [[Subscriptions]]
@@ -66,14 +67,15 @@
   - [[Withholding Tax Rates]]
   - [[Commercial Discounts]]
 
-**Expenses**
+#### Expenses
   - [[Expenses]]
   - [[Incoming Invoices]]
   - [[Incoming Credit Notes]]
   - [[Receipts]]
   - [[Bookkeeping Submissions]]
 
-**Projects**
+#### Projects
+**__Next Gen Projects__**
   - [[Projects]]
   - [[External Parties]]
   - [[Project Lines]]
@@ -81,36 +83,36 @@
   - [[Project Tasks]]
   - [[Materials]]
 
-**Legacy Projects**
+**__Legacy Projects__**
   - [[Legacy Projects]]
   - [[Legacy Milestones]]
 
-**Planning**
+#### Planning
   - [[Reservations]]
   - [[User Availability]]
   - [[Plannable Items]]
 
-**Products**
+#### Products
   - [[Products]]
   - [[Product Categories]]
   - [[Price Lists]]
   - [[Units of Measure]]
 
-**Time Tracking**
+#### Time Tracking
   - [[Time Tracking]]
   - [[Timers]]
 
-**Tickets**
+#### Tickets
   - [[Tickets]]
   - [[Ticket Status]]
 
-**Files**
+#### Files
   - [[Files]]
 
-**Templates**
+#### Templates
   - [[Mail Templates]]
 
-**Other**
+#### Other
   - [[Webhooks]]
   - [[Cloud Platforms]]
   - [[Accounts]]
