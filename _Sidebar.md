@@ -5,6 +5,7 @@
 ---
 
 ### 🚀 Getting Started
+- [[Installation & Configuration]]
 - [[Usage]]
 - [[Resources]]
 
