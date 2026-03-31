@@ -180,5 +180,5 @@ $rates = Cache::remember("tl_tax_rates_{$deptId}", 3600, fn() =>
 
 - [[Invoices]] — `tax_rate_id` used on line items
 - [[Subscriptions]] — `tax_rate_id` used on line items
-- [[Withholding-Tax-Rates]] — Separate tax withheld at source
-- [[Commercial-Discounts]] — Department-scoped discounts
+- [[Withholding Tax Rates]] — Separate tax withheld at source
+- [[Commercial Discounts]] — Department-scoped discounts
