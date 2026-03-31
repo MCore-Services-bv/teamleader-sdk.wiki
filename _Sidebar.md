@@ -94,6 +94,9 @@
   - [[Time Tracking]]
   - [[Timers]]
 
+**Files**
+  - [[Files]]
+
 **System**
   - [[Webhooks]]
   - [[Cloud Platforms]]
