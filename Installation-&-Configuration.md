@@ -37,10 +37,11 @@ This creates `config/teamleader.php` in your application. The SDK does **not** r
 
 The SDK uses OAuth 2.0. You need a Teamleader Marketplace application to get your `client_id` and `client_secret`.
 
-1. Go to [marketplace.teamleader.eu](https://marketplace.teamleader.eu/) and sign in with your Teamleader account.
-2. Click **Add integration** → choose **Private** (for internal use) or **Public**.
+1. Go to your [Teamleader Focus integrations](https://developer.focus.teamleader.eu/integrations) and sign in with your Teamleader account.
+2. Click **Create integration**, enter a name and proceed to the next page.
 3. Set the **Redirect URI** to `https://your-app.com/teamleader/callback` — this must match `TEAMLEADER_REDIRECT_URI` in your `.env` exactly.
 4. Copy the **Client ID** and **Client Secret** from the app detail page.
+5. Fill in the remaining (required) fields.
 
 > For local development, `APP_URL` is typically `http://localhost` or `http://127.0.0.1:8000`. Teamleader accepts `http://` redirect URIs for local development only.
 
@@ -203,5 +204,5 @@ After revoking, also disconnect the integration in [Teamleader Marketplace](http
 ## Related
 
 - [[Usage]] — Common operations, filtering, pagination, error handling
-- [[Token-Storage-&-Security]] — How tokens are stored and how to harden for production
+- [[Token Storage & Security]] — How tokens are stored and how to harden for production
 - [[Errors]] — Exception reference
