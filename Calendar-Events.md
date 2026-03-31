@@ -1,30 +1,14 @@
-# Events
+# Calendar Events
 
 Manage calendar events in Teamleader Focus.
 
 ## Overview
 
-The Events resource provides comprehensive management of calendar events in your Teamleader account. Events represent scheduled activities with start and end times, attendees, and can be linked to various entities like contacts, companies, and deals.
+The Calendar Events resource manages generic scheduled activities — distinct from the more specialised Meetings and Calls resources. Events require an activity type, a start time, and an end time.
 
-## Navigation
+Access via `Teamleader::calenderEvents()` (note the SDK key uses the typo `calenderEvents` — one `a` in calendar).
 
-- [Endpoint](#endpoint)
-- [Capabilities](#capabilities)
-- [Available Methods](#available-methods)
-    - [list()](#list)
-    - [info()](#info)
-    - [create()](#create)
-    - [update()](#update)
-    - [cancel()](#cancel)
-- [Helper Methods](#helper-methods)
-- [Filtering](#filtering)
-- [Sorting](#sorting)
-- [Response Structure](#response-structure)
-- [Usage Examples](#usage-examples)
-- [Common Use Cases](#common-use-cases)
-- [Best Practices](#best-practices)
-- [Error Handling](#error-handling)
-- [Related Resources](#related-resources)
+> **Deletion uses `cancel()`**, not `delete()`. The `delete()` method exists but internally calls `cancel()` — the API endpoint is `events.cancel`.
 
 ## Endpoint
 
@@ -32,524 +16,267 @@ The Events resource provides comprehensive management of calendar events in your
 
 ## Capabilities
 
-- **Pagination**: ✅ Supported
-- **Filtering**: ✅ Supported
-- **Sorting**: ✅ Supported
-- **Sideloading**: ❌ Not Supported
-- **Creation**: ✅ Supported
-- **Update**: ✅ Supported
-- **Deletion**: ✅ Supported (via `cancel()`)
+| Capability | Supported |
+|---|---|
+| Pagination | ✅ Supported |
+| Filtering | ✅ Supported |
+| Sorting | ✅ Supported (`starts_at` only) |
+| Sideloading | ❌ Not supported |
+| Creation | ✅ Supported |
+| Update | ✅ Supported |
+| Deletion | ✅ Supported (via `cancel()`) |
 
-## Available Methods
+---
 
-### `list()`
+## Methods
 
-Get a list of calendar events with optional filtering, sorting, and pagination.
+### `list(array $filters = [], array $options = [])`
 
-**Parameters:**
-- `filters` (array): Optional filters to apply
-- `options` (array): Additional options for pagination and sorting
-
-**Example:**
 ```php
 use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
-// Get all events
-$events = Teamleader::events()->list();
+$events = Teamleader::calenderEvents()->list();
 
-// Get events with filters
-$events = Teamleader::events()->list([
-    'user_id'       => 'user-uuid',
-    'ends_after'    => '2025-01-01T00:00:00+00:00',
-    'starts_before' => '2025-12-31T23:59:59+00:00'
+$events = Teamleader::calenderEvents()->list([
+    'user_id'      => 'user-uuid',
+    'ends_after'   => '2025-04-01T00:00:00+02:00',
+    'starts_before'=> '2025-04-30T23:59:59+02:00',
 ]);
 
-// With pagination
-$events = Teamleader::events()->list([], [
+$events = Teamleader::calenderEvents()->list([], [
     'page_size'   => 50,
-    'page_number' => 2
+    'page_number' => 1,
+    'sort'        => [['field' => 'starts_at', 'order' => 'asc']],
 ]);
 ```
 
-### `info()`
+---
 
-Get detailed information about a specific event.
+### `info(string $id)`
 
-**Parameters:**
-- `id` (string): The event UUID
-
-**Example:**
 ```php
-$event = Teamleader::events()->info('event-uuid');
+$event = Teamleader::calenderEvents()->info('event-uuid');
 ```
 
-### `create()`
+---
 
-Create a new calendar event.
+### `create(array $data)`
 
-**Required fields:**
-- `title` (string): Event title
-- `activity_type_id` (string): Activity type UUID
-- `starts_at` (string): Start datetime in ISO 8601 format
-- `ends_at` (string): End datetime in ISO 8601 format
+Four fields are **required** and validated before the request. Datetime fields are also validated against ISO 8601 format (`YYYY-MM-DDTHH:MM:SS±HH:MM`).
 
-**Optional fields:**
-- `description` (string): Event description
-- `location` (string): Event location
-- `attendees` (array): Array of attendees
-- `links` (array): Array of linked entities
-- `task_id` (string): Associated task UUID
+| Required field | Notes |
+|---|---|
+| `title` | Event title |
+| `activity_type_id` | UUID from the Activity Types resource |
+| `starts_at` | ISO 8601 datetime with timezone |
+| `ends_at` | ISO 8601 datetime with timezone |
 
-**Example:**
+**Attendees** (optional) — each entry must have `type` (`user` or `contact`) and `id`. Invalid type throws `InvalidArgumentException`.
+
+**Links** (optional) — each entry must have `type` (`contact`, `company`, or `deal`) and `id`. Invalid type throws `InvalidArgumentException`.
+
 ```php
-$event = Teamleader::events()->create([
-    'title'            => 'Client Meeting',
+$event = Teamleader::calenderEvents()->create([
+    'title'            => 'Stakeholder Workshop',
     'activity_type_id' => 'activity-type-uuid',
-    'starts_at'        => '2025-02-15T14:00:00+00:00',
-    'ends_at'          => '2025-02-15T15:30:00+00:00',
-    'description'      => 'Quarterly review meeting',
-    'location'         => 'Conference Room A',
+    'starts_at'        => '2025-05-08T09:00:00+02:00',
+    'ends_at'          => '2025-05-08T12:00:00+02:00',
+    'description'      => 'Annual planning workshop',
+    'location'         => 'Ghent office',
     'attendees'        => [
         ['type' => 'user',    'id' => 'user-uuid'],
-        ['type' => 'contact', 'id' => 'contact-uuid']
+        ['type' => 'contact', 'id' => 'contact-uuid'],
     ],
     'links' => [
-        ['type' => 'company', 'id' => 'company-uuid']
-    ]
+        ['type' => 'deal', 'id' => 'deal-uuid'],
+    ],
+    'done' => false,
 ]);
 ```
 
-### `update()`
+---
 
-Update an existing calendar event.
+### `update(mixed $id, array $data)`
 
-**Parameters:**
-- `id` (string): The event UUID
-- `data` (array): Fields to update (all optional except id)
+The `id` is injected into the request body. Datetime fields are validated if provided.
 
-**Example:**
 ```php
-$event = Teamleader::events()->update('event-uuid', [
-    'title'     => 'Updated Meeting Title',
-    'starts_at' => '2025-02-15T15:00:00+00:00',
-    'ends_at'   => '2025-02-15T16:00:00+00:00'
+Teamleader::calenderEvents()->update('event-uuid', [
+    'title'     => 'Stakeholder Workshop (updated)',
+    'starts_at' => '2025-05-09T09:00:00+02:00',
+    'ends_at'   => '2025-05-09T12:00:00+02:00',
 ]);
 ```
 
-### `cancel()`
+---
 
-Cancel an event for all attendees. This is the delete operation for events.
+### `cancel(string $id)`
 
-**Parameters:**
-- `id` (string): The event UUID
+Cancels the event for all attendees. Posts to `events.cancel`.
 
-**Example:**
 ```php
-$result = Teamleader::events()->cancel('event-uuid');
-
-// Also callable as delete() — internally calls cancel()
-$result = Teamleader::events()->delete('event-uuid');
+Teamleader::calenderEvents()->cancel('event-uuid');
 ```
+
+---
+
+### `delete(mixed $id)`
+
+Internally calls `cancel()`. Both produce identical results.
+
+```php
+Teamleader::calenderEvents()->delete('event-uuid');
+```
+
+---
 
 ## Helper Methods
 
-### `forUser()`
+### Filter helpers
 
-Get events for a specific user.
+| Method | Filter applied |
+|---|---|
+| `forUser(string $userId)` | `user_id` |
+| `forActivityType(string $typeId)` | `activity_type_id` |
+| `search(string $term)` | `term` (title and description) |
+| `byIds(array $ids)` | `ids` |
+| `betweenDates(string $startsAfter, string $endsBefore)` | `ends_after` + `starts_before` |
+| `forAttendee(string $type, string $id)` | `attendee` — validates type (`user`, `contact`) |
+| `forLink(string $type, string $id)` | `link` — validates type (`contact`, `company`, `deal`) |
 
-```php
-$events = Teamleader::events()->forUser('user-uuid');
-
-// With additional options
-$events = Teamleader::events()->forUser('user-uuid', [
-    'filters'   => ['done' => false],
-    'page_size' => 25
-]);
-```
-
-### `forActivityType()`
-
-Get events of a specific activity type.
+> **`betweenDates()` filter mapping:** The parameters `$startsAfter` and `$endsBefore` map to the API filter keys `ends_after` and `starts_before` respectively. This is the actual API filter naming — events are returned where they end after your start boundary and start before your end boundary.
 
 ```php
-$events = Teamleader::events()->forActivityType('activity-type-uuid');
-```
-
-### `search()`
-
-Search events by term (searches title and description).
-
-```php
-$events = Teamleader::events()->search('project meeting');
-
-// With additional filters
-$events = Teamleader::events()->search('client', [
-    'filters' => [
-        'ends_after' => '2025-01-01T00:00:00+00:00'
-    ]
-]);
-```
-
-### `betweenDates()`
-
-Get events within a specific date range.
-
-```php
-$events = Teamleader::events()->betweenDates(
-    '2025-02-01T00:00:00+00:00',
-    '2025-02-28T23:59:59+00:00'
+$events = Teamleader::calenderEvents()->forUser('user-uuid');
+$events = Teamleader::calenderEvents()->forActivityType('type-uuid');
+$events = Teamleader::calenderEvents()->search('workshop');
+$events = Teamleader::calenderEvents()->betweenDates(
+    '2025-05-01T00:00:00+02:00',
+    '2025-05-31T23:59:59+02:00'
 );
-
-// With pagination
-$events = Teamleader::events()->betweenDates(
-    '2025-02-01T00:00:00+00:00',
-    '2025-02-28T23:59:59+00:00',
-    ['page_size' => 50]
-);
+$events = Teamleader::calenderEvents()->forAttendee('user', 'user-uuid');
+$events = Teamleader::calenderEvents()->forLink('deal', 'deal-uuid');
 ```
 
-### `byIds()`
+---
 
-Get specific events by their UUIDs.
+## Filters
 
-```php
-$events = Teamleader::events()->byIds([
-    'event-uuid-1',
-    'event-uuid-2',
-    'event-uuid-3'
-]);
-```
+| Filter | Type | Description |
+|---|---|---|
+| `ids` | array | Filter by event UUIDs |
+| `user_id` | string | Events belonging to this user |
+| `activity_type_id` | string | Filter by activity type UUID |
+| `ends_after` | string | ISO 8601 — events ending after this datetime |
+| `starts_before` | string | ISO 8601 — events starting before this datetime |
+| `term` | string | Search in title and description |
+| `attendee` | object | `{type: user\|contact, id: uuid}` |
+| `link` | object | `{type: contact\|company\|deal, id: uuid}` |
+| `task_id` | string | Filter events by associated task UUID |
+| `done` | bool | Filter by completion status |
 
-### `forAttendee()`
-
-Get events for a specific attendee.
-
-```php
-$events = Teamleader::events()->forAttendee('user',    'user-uuid');
-$events = Teamleader::events()->forAttendee('contact', 'contact-uuid');
-```
-
-### `forLink()`
-
-Get events linked to a specific entity.
-
-```php
-$events = Teamleader::events()->forLink('company', 'company-uuid');
-$events = Teamleader::events()->forLink('deal',    'deal-uuid');
-$events = Teamleader::events()->forLink('contact', 'contact-uuid');
-```
-
-### `forTask()`
-
-Get events associated with a specific task.
-
-```php
-$events = Teamleader::events()->forTask('task-uuid');
-```
-
-### `completed()`
-
-Get completed events.
-
-```php
-$events = Teamleader::events()->completed();
-
-// For a specific user
-$events = Teamleader::events()->completed('user-uuid');
-```
-
-### `pending()`
-
-Get pending (not completed) events.
-
-```php
-$events = Teamleader::events()->pending();
-
-// For a specific user
-$events = Teamleader::events()->pending('user-uuid');
-```
-
-## Filtering
-
-Available filters:
-
-- `ids` (array): Array of event UUIDs
-- `user_id` (string): Filter events by user UUID
-- `activity_type_id` (string): Filter by activity type UUID
-- `ends_after` (string): Start of period (ISO 8601 format)
-- `starts_before` (string): End of period (ISO 8601 format)
-- `term` (string): Search term for title or description
-- `attendee` (object): Filter by attendee
-    - `type` (string): `'user'` or `'contact'`
-    - `id` (string): Attendee UUID
-- `link` (object): Filter by linked entity
-    - `type` (string): `'contact'`, `'company'`, or `'deal'`
-    - `id` (string): Entity UUID
-- `task_id` (string): Filter events by task UUID
-- `done` (boolean): Filter by completion status
-
-**Filter Examples:**
-```php
-// Filter by date range
-$events = Teamleader::events()->list([
-    'ends_after'    => '2025-02-01T00:00:00+00:00',
-    'starts_before' => '2025-02-28T23:59:59+00:00'
-]);
-
-// Filter by attendee
-$events = Teamleader::events()->list([
-    'attendee' => ['type' => 'user', 'id' => 'user-uuid']
-]);
-
-// Filter by linked company
-$events = Teamleader::events()->list([
-    'link' => ['type' => 'company', 'id' => 'company-uuid']
-]);
-
-// Search and filter
-$events = Teamleader::events()->list([
-    'term'    => 'client',
-    'done'    => false,
-    'user_id' => 'user-uuid'
-]);
-```
+---
 
 ## Sorting
 
-Events can be sorted by:
-- `starts_at`: Sort by event start date/time
+| Field | Description |
+|---|---|
+| `starts_at` | Event start datetime |
 
-**Sorting Examples:**
 ```php
-// Sort by start date ascending
-$events = Teamleader::events()->list([], [
-    'sort' => [['field' => 'starts_at', 'order' => 'asc']]
-]);
-
-// Sort by start date descending
-$events = Teamleader::events()->list([], [
-    'sort' => [['field' => 'starts_at', 'order' => 'desc']]
+$events = Teamleader::calenderEvents()->list([], [
+    'sort' => [['field' => 'starts_at', 'order' => 'asc']],
 ]);
 ```
 
-## Response Structure
-
-### Event Object
-
-```php
-[
-    'id'               => 'event-uuid',
-    'title'            => 'Client Meeting',
-    'description'      => 'Quarterly review',
-    'location'         => 'Conference Room A',
-    'starts_at'        => '2025-02-15T14:00:00+00:00',
-    'ends_at'          => '2025-02-15T15:30:00+00:00',
-    'done'             => false,
-    'activity_type'    => ['id' => 'type-uuid', 'name' => 'Client Meeting'],
-    'attendees'        => [
-        ['type' => 'user',    'id' => 'user-uuid'],
-        ['type' => 'contact', 'id' => 'contact-uuid']
-    ],
-    'links' => [
-        ['type' => 'company', 'id' => 'company-uuid']
-    ]
-]
-```
+---
 
 ## Usage Examples
 
-### Get This Week's Events
+### Create a linked event
 
 ```php
-$startOfWeek = now()->startOfWeek()->toIso8601String();
-$endOfWeek   = now()->endOfWeek()->toIso8601String();
-
-$weekEvents = Teamleader::events()->list([
-    'user_id'       => 'user-uuid',
-    'ends_after'    => $startOfWeek,
-    'starts_before' => $endOfWeek,
-], [
-    'sort' => [['field' => 'starts_at', 'order' => 'asc']]
-]);
-
-foreach ($weekEvents['data'] as $event) {
-    echo "{$event['title']} — {$event['starts_at']}\n";
-}
-```
-
-### Create Client Meeting with Follow-up
-
-```php
-// Create the meeting event
-$meeting = Teamleader::events()->create([
-    'title'            => 'Q1 Business Review',
-    'activity_type_id' => 'client-meeting-type-uuid',
-    'starts_at'        => '2025-02-20T14:00:00+00:00',
-    'ends_at'          => '2025-02-20T16:00:00+00:00',
-    'description'      => 'Review Q1 performance and discuss Q2 goals',
-    'attendees'        => [
-        ['type' => 'user',    'id' => 'account-manager-uuid'],
-        ['type' => 'contact', 'id' => 'client-contact-uuid']
-    ],
-    'links' => [
-        ['type' => 'company', 'id' => 'client-company-uuid'],
-        ['type' => 'deal',    'id' => 'deal-uuid']
-    ]
+$event = Teamleader::calenderEvents()->create([
+    'title'            => 'Contract Signing',
+    'activity_type_id' => 'activity-type-uuid',
+    'starts_at'        => '2025-05-15T11:00:00+02:00',
+    'ends_at'          => '2025-05-15T12:00:00+02:00',
+    'attendees'        => [['type' => 'user', 'id' => 'user-uuid']],
+    'links'            => [['type' => 'deal', 'id' => 'deal-uuid']],
 ]);
 ```
 
-### Find All Events for a Deal
+### Get a user's calendar for the week
 
 ```php
-$dealEvents = Teamleader::events()->forLink('deal', 'deal-uuid');
-
-echo "Found " . count($dealEvents['data']) . " events for this deal";
+$events = Teamleader::calenderEvents()
+    ->forUser('user-uuid')
+    ->betweenDates(
+        '2025-05-12T00:00:00+02:00',
+        '2025-05-16T23:59:59+02:00'
+    );
 ```
 
-### Update Event Time
+> Note: `forUser()` returns `$this`, so you can chain `betweenDates()` only if you pass it as a filter option instead — or call `list()` directly with both filters combined.
 
-```php
-$event = Teamleader::events()->update('event-uuid', [
-    'starts_at' => '2025-02-15T15:00:00+00:00',
-    'ends_at'   => '2025-02-15T16:30:00+00:00'
-]);
-```
-
-### Event Analytics Dashboard
-
-```php
-class EventAnalytics
-{
-    public function getMonthlyStats($userId, $month, $year)
-    {
-        $start = "{$year}-{$month}-01T00:00:00+00:00";
-        $end   = date('Y-m-t', strtotime("{$year}-{$month}-01")) . 'T23:59:59+00:00';
-
-        $events = Teamleader::events()->list([
-            'user_id'       => $userId,
-            'ends_after'    => $start,
-            'starts_before' => $end
-        ]);
-
-        $total     = count($events['data']);
-        $completed = count(array_filter($events['data'], fn($e) => $e['done']));
-        $pending   = $total - $completed;
-
-        $byType = [];
-        foreach ($events['data'] as $event) {
-            $typeId          = $event['activity_type']['id'];
-            $byType[$typeId] = ($byType[$typeId] ?? 0) + 1;
-        }
-
-        return [
-            'total'     => $total,
-            'completed' => $completed,
-            'pending'   => $pending,
-            'by_type'   => $byType,
-        ];
-    }
-}
-```
-
-## Common Use Cases
-
-### Calendar View for a User
-
-```php
-$events = Teamleader::events()->list([
-    'user_id'       => $userId,
-    'ends_after'    => now()->startOfWeek()->toIso8601String(),
-    'starts_before' => now()->endOfWeek()->toIso8601String(),
-], [
-    'sort' => [['field' => 'starts_at', 'order' => 'asc']]
-]);
-```
-
-### Find All Events Linked to a Company
-
-```php
-$companyEvents = Teamleader::events()->forLink('company', 'company-uuid');
-```
-
-## Best Practices
-
-### 1. Use ISO 8601 Format for Dates
-
-```php
-// Good
-'starts_at' => '2025-02-15T14:00:00+00:00'
-
-// Using Carbon
-'starts_at' => now()->addDays(5)->toIso8601String()
-```
-
-### 2. Include At Least One User Attendee
-
-```php
-$event = Teamleader::events()->create([
-    // ...
-    'attendees' => [
-        ['type' => 'user',    'id' => 'user-uuid'],     // At least one user required
-        ['type' => 'contact', 'id' => 'contact-uuid']
-    ]
-]);
-```
-
-### 3. Link Events to Relevant Entities
-
-```php
-$event = Teamleader::events()->create([
-    // ...
-    'links' => [
-        ['type' => 'company', 'id' => 'company-uuid'],
-        ['type' => 'deal',    'id' => 'deal-uuid']
-    ]
-]);
-```
-
-### 4. Use forLink() to Query by Entity
-
-```php
-// All events for a deal
-$events = Teamleader::events()->forLink('deal', 'deal-uuid');
-
-// All events for a company
-$events = Teamleader::events()->forLink('company', 'company-uuid');
-```
-
-### 5. Cancel Rather Than Delete
-
-```php
-// Correct — use cancel() for events
-$result = Teamleader::events()->cancel('event-uuid');
-
-// Also valid — delete() calls cancel() internally
-$result = Teamleader::events()->delete('event-uuid');
-```
+---
 
 ## Error Handling
 
 ```php
+use InvalidArgumentException;
+use McoreServices\TeamleaderSDK\Exceptions\TeamleaderException;
+
+// Missing required field on create
 try {
-    $event = Teamleader::events()->create([
-        'title'            => 'Meeting',
-        'activity_type_id' => 'type-uuid',
-        'starts_at'        => '2025-02-15T14:00:00+00:00',
-        'ends_at'          => '2025-02-15T15:00:00+00:00',
+    Teamleader::calenderEvents()->create([
+        'title'    => 'Test',
+        'starts_at' => '2025-05-01T10:00:00+02:00',
+        'ends_at'   => '2025-05-01T11:00:00+02:00',
+        // missing activity_type_id
     ]);
-} catch (\InvalidArgumentException $e) {
-    Log::error('Validation error: ' . $e->getMessage());
-} catch (\Exception $e) {
-    Log::error('API error: ' . $e->getMessage());
+} catch (InvalidArgumentException $e) {
+    // 'activity_type_id is required for creating an event'
+}
+
+// Invalid datetime format
+try {
+    Teamleader::calenderEvents()->create([
+        'title'            => 'Test',
+        'activity_type_id' => 'type-uuid',
+        'starts_at'        => '2025-05-01 10:00:00', // wrong format
+        'ends_at'          => '2025-05-01T11:00:00+02:00',
+    ]);
+} catch (InvalidArgumentException $e) {
+    // 'starts_at must be in ISO 8601 format (e.g., 2025-02-04T16:00:00+00:00)'
+}
+
+// Invalid attendee type
+try {
+    Teamleader::calenderEvents()->create([
+        ...,
+        'attendees' => [['type' => 'team', 'id' => 'uuid']],
+    ]);
+} catch (InvalidArgumentException $e) {
+    // 'Invalid attendee type. Must be one of: user, contact'
+}
+
+// Invalid link type via forLink()
+try {
+    Teamleader::calenderEvents()->forLink('project', 'project-uuid');
+} catch (InvalidArgumentException $e) {
+    // 'Invalid link type. Must be one of: contact, company, deal'
 }
 ```
 
+---
+
 ## Related Resources
 
-- [[Meetings]] — Meeting-specific activities with time tracking
-- [[Calls]] — Call activities
-- [[Activity-Types]] — Activity type definitions
-- [[Call-Outcomes]] — Outcomes for completed calls
-- [[Companies]] — Company entities that can be linked
-- [[Contacts]] — Contact entities that can be linked
-- [[Deals]] — Deal entities that can be linked
+- [[Activity Types]] — Provides `activity_type_id` for event creation
+- [[Meetings]] — Specialised meeting activities
+- [[Calls]] — Specialised call activities
+- [[Companies]] — Events can be linked to companies
+- [[Contacts]] — Events can be linked to contacts and have contact attendees
+- [[Deals]] — Events can be linked to deals
+- [[Users]] — Event attendees
