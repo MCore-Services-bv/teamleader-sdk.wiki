@@ -103,6 +103,9 @@
   - [[Time Tracking]]
   - [[Timers]]
 
+#### Tasks
+  - [[Tasks]]
+
 #### Tickets
   - [[Tickets]]
   - [[Ticket Status]]
