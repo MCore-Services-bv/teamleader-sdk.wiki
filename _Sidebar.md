@@ -11,7 +11,7 @@
 ### 🔧 Guides
 - [[Filtering]]
 - [[Sideloading]]
-- [[Security]]
+- [[Token Storage & Security]]
 
 ### 📖 Reference
 - [[Errors]]
