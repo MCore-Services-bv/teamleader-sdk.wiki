@@ -11,11 +11,11 @@ Laravel SDK for the [Teamleader Focus API](https://developer.teamleader.eu).
 
 ## Getting Started
 
-| | |
+|Guide|Notes|
 |---|---|
 | [[Installation & Configuration]] | Composer install, `.env` setup, OAuth flow |
 | [[Usage]] | Common patterns, filtering, pagination, error handling |
-| [[Security & Token Storage]] | How tokens are stored, refreshed, and how to harden for production |
+| [[Token Storage & Security]] | How tokens are stored, refreshed, and how to harden for production |
 
 ---
 
