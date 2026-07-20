@@ -34,6 +34,7 @@
 - [[Closing Days]]
 - [[Day Off Types]]
 - [[Days Off]]
+- [[User Schedules]]
 
 #### CRM
   - [[Companies]]
