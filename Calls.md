@@ -4,12 +4,13 @@ Manage call activities in Teamleader Focus.
 
 ## Overview
 
-The Calls resource manages scheduled and completed phone-call activities linked to companies. Calls can be assigned to users, marked complete with an outcome, and filtered by date or related entity.
+The Calls resource manages scheduled and completed phone-call activities linked to companies. Calls can be assigned to users, marked complete with an outcome, deleted, and filtered by date or related entity.
 
 Access via `Teamleader::calls()`.
 
 > **Creation endpoint:** `create()` posts to `calls.add` internally, not `calls.create`.
-> **No deletion:** There is no delete endpoint for calls.
+>
+> **Deletion is supported** (since v1.2.8) via `delete()`, targeting the `calls.delete` endpoint.
 
 ## Endpoint
 
@@ -25,7 +26,7 @@ Access via `Teamleader::calls()`.
 | Sideloading | ❌ Not supported |
 | Creation | ✅ Supported |
 | Update | ✅ Supported |
-| Deletion | ❌ Not supported |
+| Deletion | ✅ Supported |
 
 ---
 
@@ -50,7 +51,7 @@ $calls = Teamleader::calls()->list([], ['page_size' => 50, 'page_number' => 1]);
 
 ### `info(string $id)`
 
-Validates `$id` is non-empty before the request.
+Validates `$id` before the request.
 
 ```php
 $call = Teamleader::calls()->info('call-uuid');
@@ -60,26 +61,22 @@ $call = Teamleader::calls()->info('call-uuid');
 
 ### `create(array $data)`
 
-Posts to `calls.add`. Three fields are **required** and validated before the request:
+Posts to `calls.add`. Required fields are validated before the request:
 
 | Field | Notes |
 |---|---|
-| `participant` | Must contain a nested `customer` object |
 | `participant.customer.type` | Required |
 | `participant.customer.id` | Required |
 | `due_at` | ISO 8601 datetime with timezone |
-| `assignee` | Object with `type` and `id` |
 | `assignee.type` | Required |
 | `assignee.id` | Required |
 
 ```php
 $call = Teamleader::calls()->create([
-    'participant' => [
-        'customer' => ['type' => 'company', 'id' => 'company-uuid'],
-    ],
+    'participant' => ['customer' => ['type' => 'company', 'id' => 'company-uuid']],
     'due_at'      => '2025-04-20T14:00:00+02:00',
     'assignee'    => ['type' => 'user', 'id' => 'user-uuid'],
-    'description' => 'Follow-up on proposal — discuss pricing and timeline.',
+    'description' => 'Follow-up on proposal.',
 ]);
 ```
 
@@ -100,75 +97,42 @@ Teamleader::calls()->update('call-uuid', [
 
 ### `complete(string $id, ?string $outcomeId = null, ?string $outcomeSummary = null)`
 
-Marks a call as completed. `$outcomeId` and `$outcomeSummary` are optional. Validates `$id` before the request.
+Marks a call as completed. `$outcomeId` and `$outcomeSummary` are optional.
 
 ```php
-// No outcome
-Teamleader::calls()->complete('call-uuid');
+Teamleader::calls()->complete('call-uuid', 'outcome-uuid', 'Left a voicemail.');
+```
 
-// With outcome UUID (from callOutcomes resource)
-Teamleader::calls()->complete('call-uuid', 'outcome-uuid');
+---
 
-// With outcome and summary
-Teamleader::calls()->complete(
-    'call-uuid',
-    'outcome-uuid',
-    'Client confirmed interest. Sending proposal next week.'
-);
+### `delete(string $id)`
+
+Deletes a call (`calls.delete`). Validates the UUID; returns an empty result (HTTP 204). **Added in v1.2.8.**
+
+```php
+Teamleader::calls()->delete('call-uuid');
 ```
 
 ---
 
 ## Helper Methods
 
-### Date and status shortcuts
-
-| Method | Filter applied |
+| Method | Filter / behaviour |
 |---|---|
-| `today()` | `scheduled_after` + `scheduled_before` set to today |
-| `thisWeek()` | Monday–Sunday of current week |
-| `upcoming()` | `scheduled_after` set to today |
-| `overdue()` | `scheduled_before` set to today |
-| `betweenDates(string $start, string $end)` | `scheduled_after` + `scheduled_before` |
+| `schedule(array $data)` | Alias for `create()` |
+| `reschedule(string $id, string $newDateTime)` | `update()` with a new `due_at` |
+| `upcoming(array $options = [])` | `scheduled_after` = today |
+| `overdue(array $options = [])` | `scheduled_before` = today |
+| `today(array $options = [])` | today's calls |
+| `thisWeek(array $options = [])` | this week's calls |
+| `betweenDates(string $start, string $end, array $options = [])` | `scheduled_after` + `scheduled_before` |
+| `forCompany(string $companyId, array $options = [])` | `relates_to` = company |
+| `withOutcome(string $outcomeId, array $options = [])` | `call_outcome_id` |
 
 ```php
-$calls = Teamleader::calls()->today();
-$calls = Teamleader::calls()->thisWeek();
-$calls = Teamleader::calls()->upcoming();
-$calls = Teamleader::calls()->overdue();
-$calls = Teamleader::calls()->betweenDates('2025-04-01', '2025-04-30');
-```
-
-### `forCompany(string $companyId)`
-
-Builds the `relates_to` filter as `{type: company, id: $companyId}`. Validates `$companyId` before the request.
-
-```php
-$calls = Teamleader::calls()->forCompany('company-uuid');
-```
-
-### `withOutcome(string $outcomeId)`
-
-Filters by `call_outcome_id`. Validates `$outcomeId` before the request.
-
-```php
-$calls = Teamleader::calls()->withOutcome('outcome-uuid');
-```
-
-### `schedule(array $data)`
-
-Alias for `create()`.
-
-```php
-$call = Teamleader::calls()->schedule([...]);
-```
-
-### `reschedule(string $id, string $newDateTime)`
-
-Alias for `update($id, ['due_at' => $newDateTime])`.
-
-```php
-Teamleader::calls()->reschedule('call-uuid', '2025-04-22T10:00:00+02:00');
+Teamleader::calls()->upcoming();
+Teamleader::calls()->forCompany('company-uuid');
+Teamleader::calls()->betweenDates('2025-04-01', '2025-04-30');
 ```
 
 ---
@@ -179,79 +143,13 @@ Teamleader::calls()->reschedule('call-uuid', '2025-04-22T10:00:00+02:00');
 |---|---|---|
 | `scheduled_after` | string | Calls on or after this date (`YYYY-MM-DD`) |
 | `scheduled_before` | string | Calls on or before this date (`YYYY-MM-DD`) |
-| `relates_to` | object | Related entity — `{type: company, id: uuid}` |
-| `call_outcome_id` | string | Filter completed calls by outcome UUID |
-
----
-
-## Usage Examples
-
-### Schedule, reschedule, and complete a call
-
-```php
-$call = Teamleader::calls()->create([
-    'participant' => ['customer' => ['type' => 'company', 'id' => 'company-uuid']],
-    'due_at'      => '2025-04-20T14:00:00+02:00',
-    'assignee'    => ['type' => 'user', 'id' => 'user-uuid'],
-    'description' => 'Initial discovery call',
-]);
-
-$id = $call['data']['id'];
-
-// Reschedule if needed
-Teamleader::calls()->reschedule($id, '2025-04-21T10:00:00+02:00');
-
-// Mark complete after the call
-Teamleader::calls()->complete($id, 'positive-outcome-uuid', 'Client ready to move forward.');
-```
-
-### Review all overdue calls
-
-```php
-$overdue = Teamleader::calls()->overdue();
-
-foreach ($overdue['data'] as $call) {
-    echo "{$call['description']} — due {$call['due_at']}\n";
-}
-```
-
----
-
-## Error Handling
-
-```php
-use InvalidArgumentException;
-use McoreServices\TeamleaderSDK\Exceptions\TeamleaderException;
-
-// Missing required field
-try {
-    Teamleader::calls()->create([
-        'participant' => ['customer' => ['type' => 'company', 'id' => 'uuid']],
-        'assignee'    => ['type' => 'user', 'id' => 'uuid'],
-        // missing due_at
-    ]);
-} catch (InvalidArgumentException $e) {
-    // "Field 'due_at' is required for creating a call"
-}
-
-// Missing customer type/id inside participant
-try {
-    Teamleader::calls()->create([
-        'participant' => ['customer' => ['type' => 'company']],  // missing id
-        'due_at'      => '2025-04-20T14:00:00+02:00',
-        'assignee'    => ['type' => 'user', 'id' => 'uuid'],
-    ]);
-} catch (InvalidArgumentException $e) {
-    // 'Participant customer must have type and id'
-}
-```
+| `relates_to` | object | Related object (`{type: 'company', id}`) |
+| `call_outcome_id` | string | Completed calls with a given outcome |
 
 ---
 
 ## Related Resources
 
-- [[Call Outcomes]] — Outcome definitions used in `complete()`
 - [[Meetings]] — Meeting activities
-- [[Calendar Events]] — Generic calendar events
-- [[Companies]] — Calls are linked to companies via `relates_to`
+- [[Companies]] — Call participant reference
 - [[Users]] — Call assignees
