@@ -1,20 +1,16 @@
 # Materials
 
-Manage materials in Teamleader Focus projects (v2).
+Manage materials in Teamleader Focus projects.
 
 ## Overview
 
-Materials represent physical items, supplies, or other non-time-based cost elements within a project. They track estimated and actual quantities, pricing, and billing status.
+The Materials resource manages materials on new-projects (`projects-v2`) projects — line items with billing, budget, quantity, and optional product linkage.
 
 Access via `Teamleader::materials()`.
 
-> **No `delete()` method** — `$supportsDeletion = false`. Materials cannot be deleted through the API.
+> **Endpoint prefix:** `projects-v2/materials`.
 >
-> **`create()` returns HTTP 201** with `data.{id, type}`.
->
-> **`update()` returns HTTP 204** (no body).
->
-> **`quantity`** = actual quantity used. **`quantity_estimated`** = planned quantity.
+> **No deletion:** there is no delete endpoint for materials.
 
 ## Endpoint
 
@@ -38,17 +34,17 @@ Access via `Teamleader::materials()`.
 
 ### `list(array $filters = [], array $options = [])`
 
-Only `ids` filter is supported.
+Only the `ids` filter is supported.
 
 ```php
 use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
-$materials = Teamleader::materials()->list(['ids' => ['mat-uuid-1', 'mat-uuid-2']]);
+$materials = Teamleader::materials()->list(['ids' => ['material-uuid-1', 'material-uuid-2']]);
 ```
 
 ---
 
-### `info(string $id)`
+### `info(mixed $id, mixed $includes = null)`
 
 ```php
 $material = Teamleader::materials()->info('material-uuid');
@@ -58,53 +54,32 @@ $material = Teamleader::materials()->info('material-uuid');
 
 ### `create(array $data)`
 
-Two fields are required:
+Returns HTTP 201 with `data.{id, type}`.
 
-| Required | Notes |
-|---|---|
-| `project_id` | Project UUID |
-| `title` | Material title |
+**Required:** `project_id`, `title`.
 
-**Billing methods (validated when provided):** `fixed_price`, `unit_price`, `non_billable`
-
-**Status values (validated when provided):** `to_do`, `in_progress`, `on_hold`, `done`
+**Optional:** `group_id`, `after_id`, `description`, `billing_method`, `quantity`, `quantity_estimated`, `unit_price`, `unit_cost`, `unit_id`, `fixed_price`, `external_budget`, `internal_budget`, `start_date`, `end_date`, `product_id`, `assignees`.
 
 ```php
 $material = Teamleader::materials()->create([
     'project_id'         => 'project-uuid',
-    'title'              => 'Copper pipe',
-    'description'        => '15mm copper pipe, per metre',
+    'title'              => 'WD-40 Multi-Use Product',
     'billing_method'     => 'unit_price',
-    'quantity_estimated' => 25,
-    'unit_price'         => ['amount' => 8.50, 'currency' => 'EUR'],
-    'group_id'           => 'group-uuid',   // optional
-    'product_id'         => 'product-uuid', // optional — link to product catalogue
-    'assignees'          => [['type' => 'user', 'id' => 'user-uuid']],
-    'start_date'         => '2025-05-01',
-    'end_date'           => '2025-05-31',
+    'quantity_estimated' => 12,
+    'unit_price'         => ['amount' => 25.50, 'currency' => 'EUR'],
 ]);
-
-$id = $material['data']['id'];
 ```
 
 ---
 
 ### `update(mixed $id, array $data)`
 
-Injects `id` into the request body. Returns HTTP 204. All fields are optional.
-
-Passing `null` for nullable fields (e.g. `description`, `unit_price`) clears them.
+Only `id` is required; all other fields are optional. Passing `null` for a nullable field clears it. Returns HTTP 204 (no body).
 
 ```php
-// Update actual quantity after work is done
 Teamleader::materials()->update('material-uuid', [
-    'quantity' => 22,
+    'quantity' => 8,
     'status'   => 'done',
-]);
-
-// Clear a nullable field
-Teamleader::materials()->update('material-uuid', [
-    'description' => null,
 ]);
 ```
 
@@ -120,34 +95,26 @@ $materials = Teamleader::materials()->byIds(['uuid-1', 'uuid-2']);
 
 ---
 
-## Filters
+## Enumerated Values
 
-| Filter | Type | Description |
-|---|---|---|
-| `ids` | array | Filter by material UUIDs |
+### `billing_method`
 
----
+Validated on `create()`/`update()`; also the possible response values on `info()`/`list()`.
 
-## Usage Examples
+| Value | Description |
+|---|---|
+| `fixed_price` | Fixed price for the material |
+| `unit_price` | Priced per unit |
+| `non_billable` | Not billed |
+| `parent_fixed_price` | Billed as part of a fixed-price parent *(added v1.2.8)* — only accepted when the parent is fixed-price |
 
-### Track estimated vs actual usage
+### `status`
 
-```php
-// Create with estimate
-$material = Teamleader::materials()->create([
-    'project_id'         => 'project-uuid',
-    'title'              => 'Steel bolts (box of 50)',
-    'billing_method'     => 'unit_price',
-    'quantity_estimated' => 10,
-    'unit_price'         => ['amount' => 12.0, 'currency' => 'EUR'],
-]);
+`to_do`, `in_progress`, `on_hold`, `done`
 
-// Update with actual after work is done
-Teamleader::materials()->update($material['data']['id'], [
-    'quantity' => 8,
-    'status'   => 'done',
-]);
-```
+### assignee types
+
+`user`, `team`
 
 ---
 
@@ -171,7 +138,7 @@ try {
         'billing_method' => 'hourly',
     ]);
 } catch (InvalidArgumentException $e) {
-    // 'Invalid billing_method. Must be one of: fixed_price, unit_price, non_billable'
+    // 'Invalid billing_method. Must be one of: fixed_price, unit_price, non_billable, parent_fixed_price'
 }
 ```
 
@@ -180,6 +147,6 @@ try {
 ## Related Resources
 
 - [[Projects]] — Parent project
-- [[Groups]] — Materials can be assigned to groups
-- [[Project Lines]] — Unified listing including materials
-- [[Products]] — `product_id` can link a material to the product catalogue
+- [[Groups]] — Materials can be assigned to project groups
+- [[Project-Lines]] — Unified listing including materials
+- [[Products]] — `product_id` links a material to the product catalogue
