@@ -1,12 +1,12 @@
 # Notes
 
-Create, update, and list notes in Teamleader Focus.
+Create, update, list, and delete notes in Teamleader Focus.
 
 ## Overview
 
 The Notes resource lets you attach text notes to entities in Teamleader. Notes support pagination and optional user notifications on creation.
 
-`info()` and `delete()` are not supported and throw a `BadMethodCallException` if called. There is no way to delete a note through the API.
+`info()` is not supported and throws a `BadMethodCallException` if called — use `list()` with a subject filter instead. Deletion **is** supported (since v1.2.8) via `delete()`.
 
 ## Endpoint
 
@@ -22,11 +22,9 @@ The Notes resource lets you attach text notes to entities in Teamleader. Notes s
 | Sideloading | ❌ Not supported |
 | Creation | ✅ Supported |
 | Update | ✅ Supported |
-| Deletion | ❌ Not supported |
+| Deletion | ✅ Supported |
 
 > **Note on `info()`:** Throws `BadMethodCallException`. Use `list()` with a subject filter instead.
->
-> **Note on `delete()`:** Throws `BadMethodCallException`. Notes cannot be deleted via the API.
 
 ---
 
@@ -41,10 +39,7 @@ use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
 // Notes for a company
 $notes = Teamleader::notes()->list([
-    'subject' => [
-        'type' => 'company',
-        'id'   => 'company-uuid',
-    ],
+    'subject' => ['type' => 'company', 'id' => 'company-uuid'],
 ]);
 
 // With pagination
@@ -78,10 +73,15 @@ Creates a note. Validates all fields before sending the request.
 > **`notify` only supports `type: user`** — passing any other type throws `InvalidArgumentException`.
 
 ```php
-// Simple note
 $note = Teamleader::notes()->create([
     'subject' => ['type' => 'company', 'id' => 'company-uuid'],
     'content' => 'Follow-up call scheduled for Friday.',
+]);
+
+// Attach a note to a meeting (subject type added in v1.2.8)
+$note = Teamleader::notes()->create([
+    'subject' => ['type' => 'meeting', 'id' => 'meeting-uuid'],
+    'content' => 'Client confirmed budget.',
 ]);
 
 // With user notifications
@@ -111,6 +111,16 @@ Teamleader::notes()->update('note-uuid', [
 
 ---
 
+### `delete(mixed $id)`
+
+Deletes a note (`notes.delete`). Validates the UUID; returns an empty result (HTTP 204). **Added in v1.2.8.**
+
+```php
+Teamleader::notes()->delete('note-uuid');
+```
+
+---
+
 ## Helper Methods
 
 ### Read helpers
@@ -124,17 +134,8 @@ Teamleader::notes()->update('note-uuid', [
 
 ```php
 $notes = Teamleader::notes()->forCompany('company-uuid');
-$notes = Teamleader::notes()->forContact('contact-uuid');
 $notes = Teamleader::notes()->forDeal('deal-uuid');
-
-// Any subject type
 $notes = Teamleader::notes()->forSubject('nextgenProject', 'project-uuid');
-
-// With pagination
-$notes = Teamleader::notes()->forCompany('company-uuid', [
-    'page_size'   => 50,
-    'page_number' => 1,
-]);
 ```
 
 ### Create helpers
@@ -147,15 +148,7 @@ $notes = Teamleader::notes()->forCompany('company-uuid', [
 | `createForDeal(string $id, string $content, array $notify = [])` | `createForSubject('deal', ...)` |
 
 ```php
-// Simple creation
 Teamleader::notes()->createForCompany('company-uuid', 'Meeting notes.');
-Teamleader::notes()->createForContact('contact-uuid', 'Sent proposal.');
-Teamleader::notes()->createForDeal('deal-uuid', 'Contract signed.');
-
-// Any subject type
-Teamleader::notes()->createForSubject('nextgenProject', 'project-uuid', 'Kickoff complete.');
-
-// With notifications
 Teamleader::notes()->createForDeal(
     'deal-uuid',
     'Urgent: customer requesting callback.',
@@ -182,6 +175,7 @@ The subject type is validated before the request is sent. An `InvalidArgumentExc
 | `creditNote` | Credit note |
 | `deal` | Deal |
 | `invoice` | Invoice |
+| `meeting` | Meeting *(added v1.2.8)* |
 | `nextgenProject` | Project (v2) |
 | `product` | Product |
 | `project` | Project (legacy) |
@@ -206,76 +200,17 @@ The subject type is validated before the request is sent. An `InvalidArgumentExc
             'updated_at' => '2025-03-10T09:15:00+00:00',
         ],
     ],
-    'meta' => [
-        'page'    => ['size' => 20, 'number' => 1],
-        'matches' => 4,
-    ],
+    'meta' => ['page' => ['size' => 20, 'number' => 1], 'matches' => 4],
 ]
 ```
 
 ### `create()` / `update()` response
 
 ```php
-[
-    'data' => [
-        'type' => 'note',
-        'id'   => 'note-uuid',
-    ],
-]
+['data' => ['type' => 'note', 'id' => 'note-uuid']]
 ```
 
----
-
-## Usage Examples
-
-### List all notes for a company with pagination
-
-```php
-$all  = [];
-$page = 1;
-
-do {
-    $response = Teamleader::notes()->forCompany('company-uuid', [
-        'page_size'   => 100,
-        'page_number' => $page,
-    ]);
-
-    $all  = array_merge($all, $response['data']);
-    $page++;
-} while (count($response['data']) === 100);
-```
-
-### Create a note and notify the responsible user
-
-```php
-$company = Teamleader::companies()->info('company-uuid');
-$userId  = $company['data']['responsible_user']['id'] ?? null;
-
-$notify = $userId ? [['type' => 'user', 'id' => $userId]] : [];
-
-Teamleader::notes()->createForCompany(
-    'company-uuid',
-    'Contract renewal discussion — action required.',
-    $notify
-);
-```
-
-### Append to an existing note
-
-Notes cannot be deleted, so appending is a common way to preserve history:
-
-```php
-// Fetch existing note content first — info() is not available,
-// so retrieve via list() and filter client-side by ID
-$notes  = Teamleader::notes()->forDeal('deal-uuid');
-$target = collect($notes['data'])->firstWhere('id', 'note-uuid');
-
-if ($target) {
-    Teamleader::notes()->update('note-uuid', [
-        'content' => $target['content'] . "\n\n---\n" . 'Update: terms revised.',
-    ]);
-}
-```
+`delete()` returns an empty result (HTTP 204).
 
 ---
 
@@ -288,10 +223,9 @@ use McoreServices\TeamleaderSDK\Exceptions\TeamleaderException;
 
 // Invalid subject type — thrown before the request
 try {
-    $notes = Teamleader::notes()->forSubject('meeting', 'uuid'); // invalid type
+    $notes = Teamleader::notes()->forSubject('opportunity', 'uuid'); // not a valid type
 } catch (InvalidArgumentException $e) {
-    // "Invalid subject type 'meeting'. Available types: company, contact, ..."
-    Log::error($e->getMessage());
+    // "Invalid subject type 'opportunity'. Available types: company, contact, ..."
 }
 
 // Invalid notify type — thrown before the request
@@ -303,21 +237,13 @@ try {
     ]);
 } catch (InvalidArgumentException $e) {
     // 'Only user notifications are supported'
-    Log::error($e->getMessage());
 }
 
-// info() / delete() — always throw
+// info() — always throws
 try {
     Teamleader::notes()->info('note-uuid');
 } catch (BadMethodCallException $e) {
     // Use list() with subject filter instead
-}
-
-// API-level errors
-try {
-    Teamleader::notes()->createForDeal('deal-uuid', 'Note content.');
-} catch (TeamleaderException $e) {
-    Log::error('Teamleader error', ['message' => $e->getMessage()]);
 }
 ```
 
@@ -328,4 +254,5 @@ try {
 - [[Companies]] — Notes can be attached to companies
 - [[Contacts]] — Notes can be attached to contacts
 - [[Deals]] — Notes can be attached to deals
+- [[Meetings]] — Notes can be attached to meetings
 - [[Filtering]] — Filter and pagination reference
