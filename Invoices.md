@@ -4,13 +4,11 @@ Manage invoices in Teamleader Focus.
 
 ## Overview
 
-The Invoices resource handles the full invoice lifecycle: draft → book → send → payment. Invoices can be credited fully or partially, downloaded in multiple formats, and sent via email or the Peppol e-invoicing network.
+The Invoices resource covers the full invoice lifecycle: drafting, booking, crediting, sending (email and Peppol), payments, and downloads.
 
 Access via `Teamleader::invoices()`.
 
-> **`create()` posts to `invoices.draft`** — not `invoices.create`. This is the internal API endpoint for creating a draft invoice.
->
-> **Sideloading key:** pass includes via `options['includes']` (plural) in `list()`, or as the second argument to `info()`.
+> **`create()` drafts an invoice** (posts to `invoices.draft`). The `draft()` helper *lists* draft invoices and is **deprecated** in favour of `listDrafts()` — don't confuse the two.
 
 ## Endpoint
 
@@ -24,9 +22,9 @@ Access via `Teamleader::invoices()`.
 | Filtering | ✅ Supported |
 | Sorting | ✅ Supported (`invoice_number`, `invoice_date`) |
 | Sideloading | ✅ Supported (`late_fees`) |
-| Creation | ✅ Supported (creates draft) |
-| Update | ✅ Supported (draft and booked) |
-| Deletion | ✅ Supported (draft only, or last booked invoice) |
+| Creation | ✅ Supported (draft) |
+| Update | ✅ Supported |
+| Deletion | ✅ Supported |
 
 ---
 
@@ -34,26 +32,18 @@ Access via `Teamleader::invoices()`.
 
 ### `list(array $filters = [], array $options = [])`
 
+The `status` filter is validated against `draft`, `outstanding`, `matched` (a lone string is coerced to an array).
+
 ```php
 use McoreServices\TeamleaderSDK\Facades\Teamleader;
 
-$invoices = Teamleader::invoices()->list();
+$invoices = Teamleader::invoices()->list(['status' => ['outstanding']]);
 
-$invoices = Teamleader::invoices()->list([
-    'status'               => ['outstanding'],
-    'invoice_date_after'   => '2025-01-01',
-    'invoice_date_before'  => '2025-03-31',
-], [
-    'sort'        => [['field' => 'invoice_date', 'order' => 'desc']],
-    'page_size'   => 50,
-    'page_number' => 1,
-]);
-
-// With sideloading in list
-$invoices = Teamleader::invoices()->list([], ['includes' => 'late_fees']);
+$invoices = Teamleader::invoices()->list(
+    ['department_id' => 'dept-uuid'],
+    ['sort' => 'invoice_date', 'sort_order' => 'desc', 'page_size' => 50]
+);
 ```
-
-> **Status filter:** always pass as an array — `['draft']`, `['outstanding']`, `['matched']`. A string value is coerced to an array internally.
 
 ---
 
@@ -61,8 +51,6 @@ $invoices = Teamleader::invoices()->list([], ['includes' => 'late_fees']);
 
 ```php
 $invoice = Teamleader::invoices()->info('invoice-uuid');
-
-// With late fees sideload
 $invoice = Teamleader::invoices()->info('invoice-uuid', 'late_fees');
 ```
 
@@ -70,188 +58,105 @@ $invoice = Teamleader::invoices()->info('invoice-uuid', 'late_fees');
 
 ### `create(array $data)`
 
-Creates a **draft** invoice. Posts to `invoices.draft`. Four fields are required and validated before the request:
+Drafts an invoice (`invoices.draft`). Required: `invoicee` (`customer.type` + `customer.id`), `department_id`, `payment_term` (`type`), `grouped_lines`.
 
-| Required field | Notes |
-|---|---|
-| `invoicee` | Must include `customer.type` (`contact` or `company`) and `customer.id` |
-| `department_id` | Department UUID |
-| `payment_term` | Object with `type` (`cash`, `end_of_month`, `after_invoice_date`) |
-| `grouped_lines` | Array of line item groups |
+Notable optional fields: `currency`, `project_id`, `quotation_id`, `purchase_order_number`, `invoice_date`, `note`, `expected_payment_method`, `custom_fields`, `delivery_date`.
+
+> **`quotation_id` (v1.2.8):** links the created invoice to a source quotation and its deal, and marks the deal as won.
 
 ```php
 $invoice = Teamleader::invoices()->create([
     'department_id' => 'dept-uuid',
-    'invoice_date'  => '2025-04-01',
-    'delivery_date' => '2025-03-31',   // optional — service/delivery date on invoice
-    'invoicee'      => [
-        'customer' => ['type' => 'company', 'id' => 'company-uuid'],
-    ],
+    'invoicee'      => ['customer' => ['type' => 'company', 'id' => 'company-uuid']],
     'payment_term'  => ['type' => 'after_invoice_date', 'days' => 30],
-    'grouped_lines' => [
-        [
-            'section'    => ['title' => 'Services'],
-            'line_items' => [[
-                'quantity'    => 5,
-                'description' => 'Consulting',
-                'unit_price'  => ['amount' => 150.0, 'tax' => 'excluding'],
-                'tax_rate_id' => 'tax-rate-uuid',
-            ]],
-        ],
-    ],
+    'grouped_lines' => [[
+        'section'    => ['title' => 'Services'],
+        'line_items' => [[
+            'quantity' => 5, 'description' => 'Consulting',
+            'unit_price' => ['amount' => 150.0, 'tax' => 'excluding'],
+            'tax_rate_id' => 'tax-rate-uuid',
+        ]],
+    ]],
+    'quotation_id'  => 'quotation-uuid',   // links to quotation + deal, marks deal won
 ]);
 ```
 
 ---
 
-### `update(mixed $id, array $data)`
+### `update(mixed $id, array $data)` / `updateBooked(string $id, array $data)`
 
-Updates a draft invoice. The `id` is injected into the request body.
+`update()` edits a draft; `updateBooked()` edits a booked invoice (only when enabled in Teamleader settings). Both validate `expected_payment_method` when present (see [Expected Payment Method](#expected-payment-method)).
 
 ```php
-Teamleader::invoices()->update('invoice-uuid', [
-    'note'          => 'Updated note',
-    'delivery_date' => '2025-03-28',
+Teamleader::invoices()->update('invoice-uuid', ['note' => 'Updated note']);
+
+Teamleader::invoices()->updateBooked('invoice-uuid', [
+    'expected_payment_method' => ['method' => 'sepa_direct_debit', 'reference' => 'MND-2026-000123'],
 ]);
 ```
 
 ---
 
-### `updateBooked(string $id, array $data)`
-
-Updates a booked invoice. Only available when the "editing booked invoices" option is enabled in Teamleader settings. The `id` is injected into the request body.
-
-```php
-Teamleader::invoices()->updateBooked('invoice-uuid', ['note' => 'Correction note']);
-```
-
----
-
-### `book(string $id, string $on)`
-
-Books a draft invoice on a specific date.
+### `book(string $id, string $on)` / `copy(string $id)` / `delete(mixed $id)`
 
 ```php
 Teamleader::invoices()->book('invoice-uuid', '2025-04-01');
+$draft = Teamleader::invoices()->copy('invoice-uuid');
+Teamleader::invoices()->delete('invoice-uuid'); // draft or last booked only
 ```
 
 ---
 
-### `copy(string $id)`
-
-Creates a new draft by copying an existing invoice.
-
-```php
-$newDraft = Teamleader::invoices()->copy('invoice-uuid');
-```
-
----
-
-### `credit(string $id, string $creditNoteDate)`
-
-Fully credits a booked invoice, creating a credit note.
+### `credit(string $id, string $creditNoteDate)` / `creditPartially(string $id, string $creditNoteDate, array $groupedLines, ?array $discounts = null)`
 
 ```php
 Teamleader::invoices()->credit('invoice-uuid', '2025-04-15');
-```
-
----
-
-### `creditPartially(string $id, string $creditNoteDate, array $groupedLines, ?array $discounts = null)`
-
-Partially credits an invoice for specific line items. `$groupedLines` is validated before the request.
-
-```php
-Teamleader::invoices()->creditPartially('invoice-uuid', '2025-04-15', [
-    [
-        'section'    => ['title' => 'Returns'],
-        'line_items' => [[
-            'quantity'    => 2,
-            'description' => 'Returned product',
-            'unit_price'  => ['amount' => 50.0, 'tax' => 'excluding'],
-            'tax_rate_id' => 'tax-rate-uuid',
-        ]],
-    ],
-]);
-```
-
----
-
-### `registerPayment(string $id, array $payment, string $paidAt, ?string $paymentMethodId = null)`
-
-Registers a payment. `$paidAt` is **required** (ISO 8601 datetime). `$payment` must have `amount` and a valid `currency` code — both validated before the request.
-
-```php
-Teamleader::invoices()->registerPayment(
-    'invoice-uuid',
-    ['amount' => 500.0, 'currency' => 'EUR'],
-    '2025-04-10T00:00:00+02:00',
-    'payment-method-uuid'  // optional
-);
-```
-
----
-
-### `removePayments(string $id)`
-
-Removes all registered payments, marking the invoice as unpaid.
-
-```php
-Teamleader::invoices()->removePayments('invoice-uuid');
-```
-
----
-
-### `send(string $id, array $content, array $recipients, ?array $attachments = null)`
-
-Sends an invoice by email. Validated before the request: `content.subject`, `content.body`, and at least one `recipients.to` entry are all required.
-
-```php
-Teamleader::invoices()->send(
-    'invoice-uuid',
-    ['subject' => 'Your invoice', 'body' => 'Please find attached.'],
-    [
-        'to'  => [['email' => 'client@example.com', 'customer' => ['type' => 'company', 'id' => 'company-uuid']]],
-        'cc'  => [],
-        'bcc' => [],
-    ]
-);
+Teamleader::invoices()->creditPartially('invoice-uuid', '2025-04-15', $groupedLines);
 ```
 
 ---
 
 ### `download(string $id, string $format = 'pdf')`
 
-Returns a temporary download URL. Throws `InvalidArgumentException` for invalid formats.
-
-**Valid formats:** `pdf`, `ubl/e-fff`, `ubl/peppol_bis_3`
+Valid formats: `pdf`, `ubl/e-fff`, `ubl/peppol_bis_3`, `ubl/xrechnung` *(the last added in v1.2.8)*. Returns a temporary download URL.
 
 ```php
-$result = Teamleader::invoices()->download('invoice-uuid', 'pdf');
-$url    = $result['data']['location'];
+$download = Teamleader::invoices()->download('invoice-uuid', 'ubl/xrechnung');
+```
+
+---
+
+### `send(string $id, array $content, array $recipients = [], ?array $attachments = null)`
+
+Sends an invoice by email. `content` requires `subject` and `body` (optional `mail_template_id`). **`recipients` is optional** (v1.2.8) — when omitted, the invoice is sent to the invoicee's email. Each recipient in `to`/`cc`/`bcc` must include an `email`.
+
+```php
+Teamleader::invoices()->send('invoice-uuid', [
+    'subject' => 'Your invoice',
+    'body'    => 'Please find your invoice attached.',
+]);
 ```
 
 ---
 
 ### `sendViaPeppol(string $id)`
 
-Submits an invoice to the Peppol e-invoicing network. Poll `info()` afterwards to track `peppol_status`.
-
 ```php
 Teamleader::invoices()->sendViaPeppol('invoice-uuid');
-
-$invoice = Teamleader::invoices()->info('invoice-uuid');
-$status  = $invoice['data']['peppol_status']; // 'sending', 'sent', 'application_accepted', ...
 ```
 
 ---
 
-### `delete(string $id)`
-
-Deletes a draft invoice or the last booked invoice.
+### `registerPayment(string $id, array $payment, string $paidAt, ?string $paymentMethodId = null)` / `removePayments(string $id)`
 
 ```php
-Teamleader::invoices()->delete('invoice-uuid');
+Teamleader::invoices()->registerPayment(
+    'invoice-uuid',
+    ['amount' => 250.00, 'currency' => 'EUR'],
+    '2025-04-10',
+    'payment-method-uuid'
+);
+Teamleader::invoices()->removePayments('invoice-uuid');
 ```
 
 ---
@@ -260,14 +165,40 @@ Teamleader::invoices()->delete('invoice-uuid');
 
 | Method | Filter applied |
 |---|---|
-| `draft()` | `status: ['draft']` |
-| `outstanding()` | `status: ['outstanding']` |
-| `matched()` | `status: ['matched']` |
-| `forCustomer(string $type, string $id)` | `customer` — validates type |
-| `forProject(string $projectId)` | `project_id` |
-| `forDepartment(string $departmentId)` | `department_id` |
-| `search(string $term)` | `term` (invoice number, PO number, payment ref, invoicee) |
-| `updatedSince(string $datetime)` | `updated_since` |
+| `listDrafts(array $filters = [], array $options = [])` | `status: ['draft']` *(replaces deprecated `draft()`)* |
+| `outstanding(...)` | `status: ['outstanding']` |
+| `matched(...)` | `status: ['matched']` |
+| `forCustomer(string $type, string $id, ...)` | `customer` |
+| `forProject(string $projectId, ...)` | `project_id` |
+| `forDeal(string $dealId, ...)` | `deal_id` |
+| `forDepartment(string $departmentId, ...)` | `department_id` |
+| `search(string $term, ...)` | `term` |
+| `updatedSince(string $datetime, ...)` | `updated_since` |
+
+### Introspection
+
+```php
+$statuses = Teamleader::invoices()->getValidPeppolStatuses(); // possible peppol_status values
+```
+
+---
+
+## Expected Payment Method
+
+`expected_payment_method` is validated on `create()`, `update()` and `updateBooked()`.
+
+**Valid `method` values:** `direct_debit`, `credit_card`, `cash`, `cheque`, `bankers_draft`, `bank_transfer`, `payment_card`, `sepa_direct_debit`.
+
+> **When `method` is `sepa_direct_debit`, `reference` is required.**
+
+```php
+// Valid
+['method' => 'sepa_direct_debit', 'reference' => 'MND-2026-000123']
+['method' => 'credit_card']
+
+// Throws InvalidArgumentException — sepa_direct_debit without reference
+['method' => 'sepa_direct_debit']
+```
 
 ---
 
@@ -275,115 +206,43 @@ Teamleader::invoices()->delete('invoice-uuid');
 
 | Filter | Type | Description |
 |---|---|---|
-| `ids` | array | Filter by invoice UUIDs |
-| `term` | string | Searches invoice number, PO number, payment reference, invoicee |
-| `invoice_number` | string | Exact invoice number |
-| `department_id` | string | Department UUID |
+| `ids` | array | Invoice UUIDs |
+| `term` | string | Invoice number, PO number, payment reference, invoicee |
+| `invoice_number` | string | Full invoice number (fiscal year / number) |
+| `department_id` | string | Department (company entity) |
 | `deal_id` | string | Deal UUID |
 | `project_id` | string | Project UUID |
 | `subscription_id` | string | Subscription UUID |
-| `status` | array | `draft`, `outstanding`, `matched` |
+| `status` | array | `draft`, `outstanding`, `matched` (validated) |
 | `updated_since` | string | ISO 8601 datetime |
 | `purchase_order_number` | string | PO number |
-| `payment_reference` | string | Payment reference |
-| `invoice_date_after` | string | Date inclusive (YYYY-MM-DD) |
-| `invoice_date_before` | string | Date inclusive (YYYY-MM-DD) |
-| `customer` | object | `{type: contact\|company, id: uuid}` |
+| `payment_reference` | string | Structured payment reference |
+| `invoice_date_after` | string | Date (inclusive, `YYYY-MM-DD`) |
+| `invoice_date_before` | string | Date (inclusive, `YYYY-MM-DD`) |
+| `customer` | object | Customer `{type, id}` |
 
----
+## Sorting
+
+Fields: `invoice_number`, `invoice_date` (default order `desc`).
 
 ## Sideloading
 
 | Include | Description |
 |---|---|
-| `late_fees` | Late fee calculations: `totals.due_incasso_inclusive`, `totals.fixed_late_fee`, `totals.interest` |
+| `late_fees` | Adds `totals.due_incasso_inclusive`, `totals.fixed_late_fee`, `totals.interest` |
 
 ---
 
-## Peppol Status Values
+## Response Notes
 
-`peppol_status` is `null` until `sendViaPeppol()` is called. After submission:
-
-| Status | Meaning |
-|---|---|
-| `sending` | In progress |
-| `sending_failed` | Failed before reaching the network |
-| `sent` | Reached the network |
-| `application_acknowledged` / `application_accepted` / `application_rejected` | Application-level response |
-| `receiver_acknowledged` / `receiver_accepted` / `receiver_rejected` | Receiver-level response |
-| `receiver_is_processing` / `receiver_awaits_feedback` / `receiver_conditionally_accepted` | Intermediate states |
-| `receiver_paid` | Receiver marked as paid |
-
----
-
-## Usage Examples
-
-### Full invoice workflow
-
-```php
-// Create draft
-$draft = Teamleader::invoices()->create([...]);
-$id    = $draft['data']['id'];
-
-// Review — update if needed
-Teamleader::invoices()->update($id, ['note' => 'Final version']);
-
-// Book and send
-Teamleader::invoices()->book($id, date('Y-m-d'));
-Teamleader::invoices()->send($id, ['subject' => 'Invoice', 'body' => 'Please see attached.'], [
-    'to' => [['email' => 'client@example.com']],
-]);
-
-// Register payment when received
-Teamleader::invoices()->registerPayment($id, ['amount' => 750.0, 'currency' => 'EUR'], now()->toIso8601String());
-```
-
-### Get all outstanding invoices for a company
-
-```php
-$invoices = Teamleader::invoices()->forCustomer('company', 'company-uuid', ['status' => ['outstanding']]);
-```
-
----
-
-## Error Handling
-
-```php
-use InvalidArgumentException;
-use McoreServices\TeamleaderSDK\Exceptions\TeamleaderException;
-
-// Missing required field on create
-try {
-    Teamleader::invoices()->create(['department_id' => 'uuid']);
-} catch (InvalidArgumentException $e) {
-    // 'invoicee is required'
-}
-
-// Invalid download format
-try {
-    Teamleader::invoices()->download('uuid', 'docx');
-} catch (InvalidArgumentException $e) {
-    // "Invalid format 'docx'. Must be one of: pdf, ubl/e-fff, ubl/peppol_bis_3"
-}
-
-// Invalid payment currency
-try {
-    Teamleader::invoices()->registerPayment('uuid', ['amount' => 100, 'currency' => 'XYZ'], '2025-04-01T00:00:00+02:00');
-} catch (InvalidArgumentException $e) {
-    // 'Invalid currency code. Must be one of: ...'
-}
-```
+- `list()` / `info()` responses include `peppol_status` (nullable) — see `getValidPeppolStatuses()` for the possible values.
 
 ---
 
 ## Related Resources
 
-- [[Credit-Notes]] — Created via `credit()` and `creditPartially()`
-- [[Subscriptions]] — Subscriptions auto-generate invoices
-- [[Payment-Methods]] — Used in `registerPayment()`
-- [[Payment-Terms]] — Used in `create()` and `update()`
-- [[Tax-Rates]] — Used on line items
-- [[Withholding-Tax-Rates]] — Optional on invoices
-- [[Companies]] — Invoice customers
-- [[Contacts]] — Invoice customers
+- [[Credit-Notes]] — Created via `credit()` / `creditPartially()`
+- [[Subscriptions]] — Can generate invoices
+- [[Quotations]] — `quotation_id` source on draft
+- [[Deals]] — Linked deal
 - [[Filtering]] — Filter and pagination reference
