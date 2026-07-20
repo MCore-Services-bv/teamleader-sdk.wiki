@@ -31,8 +31,10 @@ Laravel SDK for the [Teamleader Focus API](https://developer.teamleader.eu).
 | [[Departments]] | `departments` | |
 | [[Custom Fields]] | `customFields` | Endpoint `customFieldDefinitions` |
 | [[Document-Templates]] | `documentTemplates` | Requires `department_id` + `document_type` |
+| [[Notes]] | `notes` | `delete()` supported since v1.2.8; `meeting` subject type; no `info()` |
 | [[Teams]] | `teams` | |
-| [[Users]] | `users` | |
+| [[User Schedules]] | `userSchedules` | Read-only; max 7-day range; supersedes deprecated `users.getWeekSchedule` |
+| [[Users]] | `users` | `me()` response now includes `teams` |
 | [[Work Types]] | `workTypes` | |
 
 ### CRM
@@ -52,7 +54,7 @@ Laravel SDK for the [Teamleader Focus API](https://developer.teamleader.eu).
 | [[Deal Phases]] | `dealPhases` | |
 | [[Deal Pipelines]] | `dealPipelines` | |
 | [[Deal Sources]] | `dealSources` | |
-| [[Deals]] | `deals` | |
+| [[Deals]] | `deals` | `create()`/`update()` accept `purchase_order_number` |
 | [[Lost Reasons]] | `lostReasons` | |
 | [[Orders]] | `orders` | |
 | [[Quotations]] | `quotations` | |
@@ -63,9 +65,9 @@ Laravel SDK for the [Teamleader Focus API](https://developer.teamleader.eu).
 |---|---|---|
 | [[Activity Types]] | `activityTypes` | |
 | [[Call Outcomes]] | `callOutcomes` | |
-| [[Calls]] | `calls` | |
+| [[Calls]] | `calls` | `delete()` supported since v1.2.8 |
 | [[Calendar Events]] | `calenderEvents` | Note: typo in SDK key — one 'a' |
-| [[Meetings]] | `meetings` | |
+| [[Meetings]] | `meetings` | `group_id` filter; `project_id`/`group_id` linkage (not with `milestone_id`) |
 
 ### Invoicing
 
@@ -76,7 +78,7 @@ Laravel SDK for the [Teamleader Focus API](https://developer.teamleader.eu).
 | [[Credit Notes]] | `creditNotes` | |
 | [[Incoming Credit-Notes]] | `incomingCreditNotes` | `create()` posts to `.add` |
 | [[Incoming Invoices]] | `incomingInvoices` | `create()` posts to `.add` |
-| [[Invoices]] | `invoices` | |
+| [[Invoices]] | `invoices` | `expected_payment_method` validation; `ubl/xrechnung`; `listDrafts()` |
 | [[Payment Methods]] | `payment_methods` | Note: underscore SDK key |
 | [[Payment Terms]] | `payment_terms` | Note: underscore SDK key |
 | [[Receipts]] | `receipts` | `create()` posts to `.add` |
@@ -107,10 +109,10 @@ Requires `Teamleader::accounts()->isUsingProjectsV2()` to return `true`.
 |---|---|---|
 | [[External Parties]] | `external_parties` | Note: underscore SDK key |
 | [[Groups]] | `groups` | `update()` billing_method uses `{value, update_strategy}` |
-| [[Materials]] | `materials` | No `delete()`; `create()` returns HTTP 201 |
+| [[Materials]] | `materials` | No `delete()`; `create()` returns HTTP 201; `parent_fixed_price` billing |
 | [[Project Lines]] | `projectLines` | `list()` throws without `project_id` |
 | [[Project Tasks]] | `projectTasks` | `work_type_rate` requires `work_type_id` |
-| [[Projects]] | `projects` | Endpoint `projects-v2/projects` |
+| [[Projects]] | `projects` | Endpoint `projects-v2/projects`; nullable `initial_*` seeding fields on `update()` |
 
 ### Legacy Projects
 
@@ -152,13 +154,13 @@ For accounts that have **not** yet migrated to Projects v2.
 | Resource | SDK key | Notes |
 |---|---|---|
 | [[Ticket Status]] | `ticketStatus` | Read-only; all helpers client-side |
-| [[Tickets]] | `tickets` | Assignee type must be `user` (not team) |
+| [[Tickets]] | `tickets` | Assignee must be `user`; links to `milestone_id` **or** `project_id`, not both |
 
 ### Time Tracking
 
 | Resource | SDK key | Notes |
 |---|---|---|
-| [[Time Tracking]] | `timeTracking` | `create()` posts to `.add`; three recording variants |
+| [[Time Tracking]] | `timeTracking` | `create()` posts to `.add`; three recording variants; `nextgenTask` in `relates_to` sideload |
 | [[Timers]] | `timers` | `stop()` creates a time tracking entry |
 
 ### Other
@@ -180,6 +182,7 @@ A few SDK behaviours that appear across many resources and are worth knowing bef
 - **`update()` injects `id` into the body** — you don't need to include it in `$data`
 - **Sideloading parameter is `includes` (plural)** — not `include`
 - **`array_filter()` without flags strips `null`** — use explicit null-preservation if clearing fields (fixed in v1.2.6)
+- **Project linkage is exclusive** — on Meetings and Tickets, `group_id`/`project_id` (new projects) cannot be combined with `milestone_id` (legacy)
 - **429 always throws `RateLimitExceededException`** — catch it before the generic `TeamleaderException`
 - **Rate limiter state must be Redis-backed** — file cache does not coordinate across Horizon workers
 
@@ -191,6 +194,8 @@ See [CHANGELOG](https://github.com/mcore-services/teamleader-sdk/blob/main/CHANG
 
 | Version | Highlights |
 |---|---|
+| v1.2.8 | API changelog catch-up (Mar–Jun 2026): new `calls.delete`, `notes.delete`, and `userSchedules` resource; field/enum additions across Meetings, Notes, Materials, Invoices, Tickets |
+| v1.2.7 | Fixed new-Projects `Groups` resource base path (404 on all group calls) |
 | v1.2.6 | Fixed `array_filter()` null-stripping bug (field clears now work correctly) |
 | v1.2.5 | Fixed `strict_types` `TypeError` on rate limit reset time |
 | v1.2.4 | Redis-backed rate limiter; 429 always throws regardless of config |
