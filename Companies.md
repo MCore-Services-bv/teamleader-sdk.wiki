@@ -196,7 +196,7 @@ $companies = Teamleader::companies()->byVatNumber('BE0123456789');
 $companies = Teamleader::companies()->updatedSince('2025-01-01T00:00:00+00:00');
 ```
 
-> **`byName()` does not work.** `companies.list` has no `name` filter — the API ignores it and returns every company. Use `search()` / `term` instead, which filters on name as well as VAT, emails and telephones. The same applies to the `name` and `company_number` filter keys. See [[Known issues](https://claude.ai/chat/79ff5696-1e1e-46df-a875-2fc75c672558#known-issues)](#known-issues).
+> **`byName()` does not work.** `companies.list` has no `name` filter — the API ignores it and returns every company. Use `search()` / `term` instead, which filters on name as well as VAT, emails and telephones. The same applies to the `name` and `company_number` filter keys. See [Known issues](#known-issues).
 >
 > **There is no `active()` or `deactivated()` helper** on Companies, despite earlier versions of this page listing them. Filter on `status` directly. (Contacts *does* have them.)
 
