@@ -12,6 +12,8 @@ Access via `Teamleader::legacyProjects()`.
 >
 > **`forCustomer()` signature is `(id, type)` — id first, type second.** This is the opposite of `Projects::forCustomer()`.
 >
+> **Unknown filter keys and sort fields throw since v2.2.1.** Both were previously passed through or dropped without comment.
+>
 > **No sideloading.**
 
 ## Which system, and what it's called
@@ -80,6 +82,15 @@ $projects = Teamleader::legacyProjects()->list([
     'customer.type' => 'company',
     'customer.id'   => 'company-uuid',
 ]);
+```
+
+Anything else throws before the request is sent:
+
+```php
+Teamleader::legacyProjects()->list(['project_id' => 'project-uuid']);
+// InvalidArgumentException: Unsupported filter key for projects.list:
+// project_id. Supported: customer, customer.type, customer.id, status,
+// participant_id, term, updated_since.
 ```
 
 ---
@@ -226,7 +237,9 @@ Verified against `@teamleader/focus-api-specification`. This is the complete set
 | `term` | string | Search title or description |
 | `updated_since` | string | ISO 8601 datetime |
 
-> Unknown filter keys are currently **dropped silently** on this resource rather than rejected. Only the five keys above reach the API.
+`customer` may be passed as a nested object or as the flattened `customer.type` / `customer.id` pair, so all three keys are accepted.
+
+> Unknown filter keys throw since v2.2.1. They were previously dropped silently — the API ignores keys it does not recognise and answers 200 with every project, so a mistyped key returned a plausible but unfiltered result.
 
 ---
 
@@ -250,6 +263,15 @@ $projects = Teamleader::legacyProjects()->list([], [
     'sort_order' => 'asc',
 ]);
 ```
+
+A bare field name and a list of names are also accepted:
+
+```php
+$projects = Teamleader::legacyProjects()->list([], ['sort' => 'due_on']);
+$projects = Teamleader::legacyProjects()->list([], ['sort' => ['due_on', 'title']]);
+```
+
+Since v2.2.1 the field is validated against the three above. Anything else throws — previously it was passed straight to the API, which ignores unrecognised sort fields and returns records in its own order.
 
 ---
 
@@ -316,6 +338,23 @@ try {
     ]);
 } catch (InvalidArgumentException $e) {
     // 'At least one participant is required'
+}
+
+// Unsupported filter key
+try {
+    Teamleader::legacyProjects()->list(['project_id' => 'project-uuid']);
+} catch (InvalidArgumentException $e) {
+    // 'Unsupported filter key for projects.list: project_id. Supported:
+    //  customer, customer.type, customer.id, status, participant_id, term,
+    //  updated_since.'
+}
+
+// Unsupported sort field
+try {
+    Teamleader::legacyProjects()->list([], ['sort' => 'starts_on']);
+} catch (InvalidArgumentException $e) {
+    // 'Invalid sort field: starts_on. projects.list accepts: due_on, title,
+    //  created_at.'
 }
 
 // Wrong project system — the call succeeds and returns rows either way.
