@@ -301,7 +301,7 @@ $isReference   = Teamleader::customFields()->typeIsReference('company');        
 | `ids` | array | Filter by custom field UUIDs. A single string is wrapped for you |
 | `context` | string | Entity context — validated against the enum below |
 
-That is the complete set. `type` is **not** a filter — see `[byType()]`(#bytypestring-type).
+That is the complete set. `type` is **not** a filter — see [`byType()`](#bytypestring-type).
 
 ```php
 $fields = Teamleader::customFields()->list(['ids' => ['uuid-1', 'uuid-2']]);
