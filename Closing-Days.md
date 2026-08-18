@@ -13,6 +13,8 @@ Access via `Teamleader::closingDays()`.
 > **You write `day` and read back `date`.** `closingDays.add` takes a `day` field; `closingDays.list` returns each record with `id` and `date`. See [Response Structure](#response-structure).
 >
 > **This resource returns pagination metadata.** It is one of the few that does — since v2.2.0 it sends `includes=pagination` on every list call, so `meta.matches` gives you a real total count.
+>
+> **Unknown filter keys and sort options throw since v2.2.1.** This endpoint has exactly two filters and no sorting at all.
 
 ## Endpoint
 
@@ -57,6 +59,18 @@ $closingDays = Teamleader::closingDays()->list([], [
     'page_size'   => 50,
     'page_number' => 1,
 ]);
+```
+
+Unknown filter keys and sort options throw before the request is sent:
+
+```php
+Teamleader::closingDays()->list(['date' => '2025-12-25']);
+// InvalidArgumentException: Unsupported filter key for closingDays.list: date.
+// Supported: date_before, date_after.
+
+Teamleader::closingDays()->list([], ['sort' => 'date']);
+// InvalidArgumentException: closingDays.list does not support sorting.
+// Passed: sort. Records come back in the order the API chooses.
 ```
 
 **Pagination metadata is always requested.** Before v2.2.0 the SDK sent the parameter as `include` (singular) and only when an `include_pagination` option was passed. The API silently ignores the singular form, so the metadata never arrived — the same defect fixed SDK-wide in v1.2.3. It is now sent as `includes` on every call, unconditionally. The `include_pagination` option is redundant but harmless.
@@ -174,7 +188,17 @@ Three caveats worth knowing before you rely on this:
 
 - **It covers four dates only** — New Year's Day, Christmas Day, Boxing Day and Easter Monday. It is a starting point, not a Belgian public holiday calendar. Ascension, Whit Monday, Labour Day, the National Holiday, Assumption, All Saints' Day and Armistice Day are all absent.
 - **The `$country` parameter is accepted but ignored.** The dates are hard-coded for Belgium regardless of what you pass.
-- **It requires the `calendar` PHP extension.** Easter Monday is derived from `easter_date()`, which lives in `ext-calendar`. If that extension is not loaded — it isn't in every PHP build — this method raises `Error: Call to undefined function easter_date()`.
+- **Easter Monday needs the `calendar` PHP extension.** It is derived from `easter_date()`, which lives in `ext-calendar` and is not present in every PHP build. Since v2.2.1 the method checks for it and returns the three fixed dates without Easter Monday when it is missing. Before v2.2.1 it raised `Error: Call to undefined function easter_date()`.
+
+Check for it if you depend on the Easter date:
+
+```php
+$holidays = Teamleader::closingDays()->getCommonHolidays(2025);
+
+if (! isset($holidays['Easter Monday'])) {
+    // ext-calendar is not loaded — supply the date yourself
+}
+```
 
 For anything beyond a rough default, generate the dates yourself and pass them to `bulkAdd()`.
 
@@ -187,11 +211,11 @@ For anything beyond a rough default, generate the dates yourself and pass them t
 | `date_after` | string | Start of the period (inclusive). Format `YYYY-MM-DD` |
 | `date_before` | string | End of the period (inclusive). Format `YYYY-MM-DD` |
 
-Both values are validated by `buildFilters()` before the request — an `InvalidArgumentException` is thrown for any invalid format.
+That is the complete set. Both values are validated as `YYYY-MM-DD` before the request, and any other key throws.
 
 > The API specification's descriptions for these two are swapped — it labels `date_before` as "start of the period" and `date_after` as "end of the period". The names are the reliable guide: `date_after` is the lower bound, `date_before` the upper. The SDK's helpers (`forMonth()`, `forYear()`, `forDateRange()`) use them that way round.
 >
-> Unknown filter keys are currently **dropped silently** rather than rejected, unlike most resources since v2.2.0. Only `date_after` and `date_before` reach the API.
+> Unknown filter keys throw since v2.2.1. They were previously dropped silently — the API ignores keys it does not recognise and returns every closing day with HTTP 200, so a mistyped key produced a plausible but unfiltered result.
 
 ---
 
@@ -306,6 +330,22 @@ try {
     Teamleader::closingDays()->list(['date_after' => '01/01/2025']);
 } catch (InvalidArgumentException $e) {
     // 'date_after must be in YYYY-MM-DD format'
+}
+
+// Unsupported filter key
+try {
+    Teamleader::closingDays()->list(['date' => '2025-12-25']);
+} catch (InvalidArgumentException $e) {
+    // 'Unsupported filter key for closingDays.list: date.
+    //  Supported: date_before, date_after.'
+}
+
+// Sorting is not supported
+try {
+    Teamleader::closingDays()->list([], ['sort' => 'date']);
+} catch (InvalidArgumentException $e) {
+    // 'closingDays.list does not support sorting. Passed: sort. Records come
+    //  back in the order the API chooses.'
 }
 
 // Invalid month format
