@@ -4,7 +4,15 @@ Manage companies in Teamleader Focus CRM.
 
 ## Overview
 
-The Companies resource provides full CRUD operations for company records. Beyond standard list/info/create/update/delete it exposes tag management, logo upload, and a rich set of search and filter helpers.
+The Companies resource provides full CRUD operations for company records. Beyond standard list/info/create/update/delete it exposes tag management, logo upload, and a set of search and filter helpers.
+
+Access via `Teamleader::companies()`.
+
+> **`list` and `info` accept different includes.** `companies.list` takes only `custom_fields`. `companies.info` takes `related_companies` and `related_contacts`, and does **not** take `custom_fields`. Passing the wrong one throws.
+>
+> **`price_list` is not an include.** It is returned automatically whenever the account has access to price lists, and is `null` when no price list is set on the company. Link one by passing `price_list_id` on create or update.
+>
+> **Before v2.2.0 this page listed seven includes.** Six of them — `addresses`, `business_type`, `responsible_user`, `added_by`, `tags` and `price_list` — are not includes at all. Those fields are returned by default, so requesting them looked like it worked: the API ignores unrecognised include values and the data arrived anyway. The fluent methods for them have been removed. **No response data changed** — only a no-op parameter was dropped.
 
 ## Endpoint
 
@@ -16,8 +24,8 @@ The Companies resource provides full CRUD operations for company records. Beyond
 |---|---|
 | Pagination | ✅ Supported |
 | Filtering | ✅ Supported |
-| Sorting | ✅ Supported |
-| Sideloading | ✅ Supported |
+| Sorting | ✅ Supported (`name`, `added_at`, `updated_at`) |
+| Sideloading | ✅ Supported (see caveat above) |
 | Creation | ✅ Supported |
 | Update | ✅ Supported |
 | Deletion | ✅ Supported |
@@ -38,8 +46,8 @@ $companies = Teamleader::companies()->list(
     ['page_size' => 50, 'page_number' => 1, 'sort' => 'name', 'sort_order' => 'asc']
 );
 
-// With sideloading via options
-$companies = Teamleader::companies()->list([], ['include' => 'custom_fields,responsible_user']);
+// Sideloading — custom_fields is the only include companies.list accepts
+$companies = Teamleader::companies()->list([], ['include' => 'custom_fields']);
 ```
 
 ---
@@ -50,14 +58,15 @@ $companies = Teamleader::companies()->list([], ['include' => 'custom_fields,resp
 $company = Teamleader::companies()->info('company-uuid');
 
 // With includes — string or array form
-$company = Teamleader::companies()->info('company-uuid', 'addresses,responsible_user');
+$company = Teamleader::companies()->info('company-uuid', 'related_companies,related_contacts');
 
 // Via fluent interface
 $company = Teamleader::companies()
-    ->withResponsibleUser()
-    ->withAddresses()
+    ->withRelatedContacts()
     ->info('company-uuid');
 ```
+
+Custom fields and the price list are returned automatically on `info()` — there is no include to request them with. Passing `custom_fields` here throws, because it belongs to `companies.list`.
 
 ---
 
@@ -65,16 +74,17 @@ $company = Teamleader::companies()
 
 ```php
 $company = Teamleader::companies()->create([
-    'name'                   => 'Acme Corp',
-    'vat_number'             => 'BE0123456789',
-    'website'                => 'https://acme.be',
-    'language'               => 'nl',
-    'responsible_user_id'    => 'user-uuid',
-    'business_type_id'       => 'business-type-uuid',
+    'name'                    => 'Acme Corp',
+    'vat_number'              => 'BE0123456789',
+    'website'                 => 'https://acme.be',
+    'language'                => 'nl',
+    'responsible_user_id'     => 'user-uuid',
+    'business_type_id'        => 'business-type-uuid',
+    'price_list_id'           => 'price-list-uuid',
     'marketing_mails_consent' => true,
-    'emails'                 => [['type' => 'primary', 'email' => 'info@acme.be']],
-    'telephones'             => [['type' => 'phone', 'number' => '+32 3 123 45 67']],
-    'addresses'              => [[
+    'emails'                  => [['type' => 'primary', 'email' => 'info@acme.be']],
+    'telephones'              => [['type' => 'phone', 'number' => '+32 3 123 45 67']],
+    'addresses'               => [[
         'type'    => 'primary',
         'address' => [
             'line_1'      => 'Keizerstraat 1',
@@ -96,7 +106,12 @@ Teamleader::companies()->update('company-uuid', [
     'name'                => 'Acme Corp Ltd',
     'responsible_user_id' => 'new-user-uuid',
 ]);
+
+// Link to a price list
+Teamleader::companies()->update('company-uuid', ['price_list_id' => 'price-list-uuid']);
 ```
+
+`null` values are preserved in the payload, so passing `null` clears a nullable field rather than being silently stripped (fixed in v1.2.6).
 
 ---
 
@@ -155,6 +170,8 @@ $result = Teamleader::companies()->manageTags(
 );
 ```
 
+> Unlike Deals, `companies.tag` and `companies.untag` are real endpoints. The equivalent methods were removed from Deals because no such endpoint exists there.
+
 ---
 
 ## Helper Methods
@@ -168,9 +185,6 @@ $result = Teamleader::companies()->manageTags(
 | `byEmail(string $email)` | `email` → `{type: primary, email: $email}` |
 | `byVatNumber(string $vat)` | `vat_number` |
 | `byNationalIdentificationNumber(string $n)` | `national_identification_number` |
-| `byName(string $name)` | `name` (fuzzy) |
-| `active()` | `status: active` |
-| `deactivated()` | `status: deactivated` |
 | `withTags(string\|array $tags)` | `tags` |
 | `updatedSince(string $date)` | `updated_since` |
 
@@ -179,38 +193,42 @@ All helpers accept an optional `$options` array as their last parameter for pagi
 ```php
 $companies = Teamleader::companies()->byEmail('info@acme.be');
 $companies = Teamleader::companies()->byVatNumber('BE0123456789');
-$companies = Teamleader::companies()->active(['page_size' => 100]);
 $companies = Teamleader::companies()->updatedSince('2025-01-01T00:00:00+00:00');
 ```
 
+> **`byName()` does not work.** `companies.list` has no `name` filter — the API ignores it and returns every company. Use `search()` / `term` instead, which filters on name as well as VAT, emails and telephones. The same applies to the `name` and `company_number` filter keys. See [[Known issues](https://claude.ai/chat/79ff5696-1e1e-46df-a875-2fc75c672558#known-issues)](#known-issues).
+>
+> **There is no `active()` or `deactivated()` helper** on Companies, despite earlier versions of this page listing them. Filter on `status` directly. (Contacts *does* have them.)
+
 ### Fluent include methods
 
-| Method | Include added |
-|---|---|
-| `withAddresses()` | `addresses` |
-| `withBusinessType()` | `business_type` |
-| `withResponsibleUser()` | `responsible_user` |
-| `withAddedBy()` | `added_by` |
-| `withCustomFields()` | `custom_fields` |
-| `withPriceList()` | `price_list` |
-| `withCommonRelationships()` | `addresses`, `responsible_user`, `business_type`, `tags` |
+| Method | Include added | Valid on |
+|---|---|---|
+| `withCustomFields()` | `custom_fields` | `list()` |
+| `withRelatedCompanies()` | `related_companies` | `info()` |
+| `withRelatedContacts()` | `related_contacts` | `info()` |
+
+Removed in v2.2.0: `withAddresses()`, `withBusinessType()`, `withResponsibleUser()`, `withAddedBy()`, `withPriceList()`, `withCommonRelationships()`. None of those values is an include the API accepts.
 
 ---
 
 ## Filters
 
+Verified against `@teamleader/focus-api-specification`.
+
 | Filter | Type | Description |
 |---|---|---|
 | `ids` | array | Filter by UUIDs |
 | `email` | array or string | Email — string auto-wraps as `{type: primary}` |
-| `name` | string | Fuzzy name search |
 | `vat_number` | string | Exact VAT number |
 | `national_identification_number` | string | National ID number |
 | `term` | string | Searches name, VAT, emails, phones |
 | `tags` | array | All specified tags must be present |
 | `updated_since` | string | ISO 8601 datetime |
-| `status` | string | `active` or `deactivated` |
+| `status` | string | `active` or `deactivated` — a **string**, not an array |
 | `marketing_mails_consent` | bool | Marketing consent flag |
+
+> `status` is one of the exceptions to the "status filters are arrays" rule on [[Home]]. The API declares it as a string enum here. If you pass an array the SDK takes the first element.
 
 ---
 
@@ -233,15 +251,13 @@ $companies = Teamleader::companies()->list([], [
 
 ## Sideloading
 
-| Include | Description |
-|---|---|
-| `addresses` | Address records |
-| `business_type` | Legal structure |
-| `responsible_user` | Responsible user |
-| `added_by` | User who created the record |
-| `tags` | Applied tags |
-| `custom_fields` | Custom field values |
-| `price_list` | Assigned price list |
+| Include | Endpoint | Description |
+|---|---|---|
+| `custom_fields` | `companies.list` | Custom field values |
+| `related_companies` | `companies.info` | Linked companies |
+| `related_contacts` | `companies.info` | Linked contacts |
+
+That is the complete list. `addresses`, `business_type`, `responsible_user`, `added_by`, `tags` and `price_list` are **returned by default** and cannot — and need not — be requested.
 
 See [[Sideloading]] for general patterns.
 
@@ -263,13 +279,18 @@ See [[Sideloading]] for general patterns.
             'language'                => 'nl',
             'marketing_mails_consent' => true,
             'responsible_user'        => ['type' => 'user', 'id' => 'user-uuid'],
+            'price_list'              => ['type' => 'priceList', 'id' => 'price-list-uuid'],
             'added_at'                => '2025-01-15T10:00:00+00:00',
             'updated_at'              => '2025-03-01T09:00:00+00:00',
         ],
     ],
-    'meta' => ['page' => ['size' => 20, 'number' => 1], 'matches' => 142],
+    'headers' => ['X-RateLimit-Remaining' => ['199'], /* ... */],
 ]
 ```
+
+> **There is no `meta` block.** Earlier versions of this page showed one with `page` and `matches` — the API returns pagination metadata only when a resource sends `includes=pagination`, and Companies does not. There is no total count, so the end of a list is a page shorter than the requested page size.
+>
+> `price_list` is present only when the account has access to price lists, and is `null` when none is set on the company.
 
 ---
 
@@ -289,6 +310,8 @@ if (!empty($existing['data'])) {
 
 ### Paginate all active companies
 
+Because there is no total count, page until a page comes back shorter than the requested size. A complete final page costs one extra empty request.
+
 ```php
 $all  = [];
 $page = 1;
@@ -298,7 +321,7 @@ do {
         ['status' => 'active'],
         ['page_size' => 100, 'page_number' => $page]
     );
-    $all  = array_merge($all, $response['data']);
+    $all = array_merge($all, $response['data']);
     $page++;
 } while (count($response['data']) === 100);
 ```
@@ -306,16 +329,35 @@ do {
 ### Load with custom fields
 
 ```php
-$company = Teamleader::companies()
+$companies = Teamleader::companies()
     ->withCustomFields()
-    ->withResponsibleUser()
-    ->info('company-uuid');
+    ->list(['status' => 'active']);
 
-foreach ($company['data']['custom_fields'] ?? [] as $field) {
-    $id    = $field['definition']['id'];
-    $value = $field['value'];
+foreach ($companies['data'] as $company) {
+    foreach ($company['custom_fields'] ?? [] as $field) {
+        $id    = $field['definition']['id'];
+        $value = $field['value'];
+    }
 }
 ```
+
+> Note this uses `list()`, not `info()`. `custom_fields` is a `companies.list` include; `companies.info` returns custom fields without being asked and rejects the include.
+
+### Link a company to a price list
+
+```php
+$priceLists = Teamleader::priceLists()->list();
+
+Teamleader::companies()->update('company-uuid', [
+    'price_list_id' => $priceLists['data'][0]['id'],
+]);
+```
+
+---
+
+## Known issues
+
+**`byName()` and the `name` filter return everything.** `companies.list` has no `name` filter. The SDK builds it, the API ignores it, and you get an unfiltered result set with HTTP 200 — the same failure mode this release fixed elsewhere. `company_number` has the same problem. Use `term` instead. A fix is planned; until then, treat both as unsupported.
 
 ---
 
@@ -325,10 +367,19 @@ foreach ($company['data']['custom_fields'] ?? [] as $field) {
 use InvalidArgumentException;
 use McoreServices\TeamleaderSDK\Exceptions\{NotFoundException, ValidationException, TeamleaderException};
 
+// Include valid for list, not for info
+try {
+    Teamleader::companies()->info('company-uuid', 'custom_fields');
+} catch (InvalidArgumentException $e) {
+    // 'Invalid include for companies.info: custom_fields. Accepts:
+    //  related_companies, related_contacts. custom_fields is a companies.list
+    //  include; companies.info returns custom fields automatically.'
+}
+
 try {
     Teamleader::companies()->uploadLogo('company-uuid', 'not-a-data-uri');
 } catch (InvalidArgumentException $e) {
-    // 'Image must be a base64 data URI (e.g. data:image/png;base64,...) or null'
+    // 'Image must be a base64 data URI (e.g. data:image/png;base64,...) or null to remove the logo'
 }
 
 try {
@@ -339,8 +390,8 @@ try {
 
 try {
     Teamleader::companies()->create(['name' => '']);
-} catch (ValidationException $e) {
-    $errors = $e->getAllErrors();
+} catch (InvalidArgumentException $e) {
+    // 'Company name is required' — thrown client-side, before the request
 }
 ```
 
@@ -350,8 +401,10 @@ try {
 
 - [[Contacts]] — Contacts can be linked to companies
 - [[Business Types]] — Legal structures used on company creation
+- [[Price Lists]] — Link via `price_list_id` on create/update
 - [[Tags]] — Tag reference list
 - [[Deals]] — Deals reference companies as customers
 - [[Invoices]] — Invoices can be issued to companies
+- [[Files]] — Use `files()->forCompany()` to list attachments
 - [[Sideloading]] — Loading related data
 - [[Filtering]] — Filter and pagination reference
