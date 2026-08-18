@@ -8,6 +8,12 @@ The Closing Days resource lets you create and delete dates on which your company
 
 `update()` and `info()` are not supported — there are no API endpoints for them.
 
+Access via `Teamleader::closingDays()`.
+
+> **You write `day` and read back `date`.** `closingDays.add` takes a `day` field; `closingDays.list` returns each record with `id` and `date`. See [Response Structure](#response-structure).
+>
+> **This resource returns pagination metadata.** It is one of the few that does — since v2.2.0 it sends `includes=pagination` on every list call, so `meta.matches` gives you a real total count.
+
 ## Endpoint
 
 `closingDays`
@@ -16,7 +22,7 @@ The Closing Days resource lets you create and delete dates on which your company
 
 | Capability | Supported |
 |---|---|
-| Pagination | ✅ Supported |
+| Pagination | ✅ Supported, with metadata |
 | Filtering | ✅ Supported (`date_after`, `date_before`) |
 | Sorting | ❌ Not supported |
 | Sideloading | ❌ Not supported |
@@ -53,6 +59,8 @@ $closingDays = Teamleader::closingDays()->list([], [
 ]);
 ```
 
+**Pagination metadata is always requested.** Before v2.2.0 the SDK sent the parameter as `include` (singular) and only when an `include_pagination` option was passed. The API silently ignores the singular form, so the metadata never arrived — the same defect fixed SDK-wide in v1.2.3. It is now sent as `includes` on every call, unconditionally. The `include_pagination` option is redundant but harmless.
+
 ---
 
 ### `create(array $data)`
@@ -77,7 +85,7 @@ Teamleader::closingDays()->add('2025-12-25');
 
 ### `delete(mixed $id)`
 
-Removes a closing day by UUID.
+Removes a closing day by UUID. Throws if `$id` is empty.
 
 ```php
 Teamleader::closingDays()->delete('closing-day-uuid');
@@ -86,6 +94,8 @@ Teamleader::closingDays()->delete('closing-day-uuid');
 ---
 
 ## Helper Methods
+
+Each of these makes its own API call.
 
 ### `forMonth(string $yearMonth)`
 
@@ -124,7 +134,7 @@ $closingDays = Teamleader::closingDays()->upcoming(90);   // next 90 days
 
 ### `isClosingDay(string $date)`
 
-Returns `true` if the given date is registered as a closing day. Makes one API call.
+Returns `true` if the given date is registered as a closing day. Makes one API call, so avoid it in a loop — fetch the year once and check against the result instead.
 
 ```php
 if (Teamleader::closingDays()->isClosingDay('2025-12-25')) {
@@ -148,30 +158,40 @@ $results = Teamleader::closingDays()->bulkAdd([
 // ['error' => true, 'date' => '2025-12-25', 'message' => '...']
 ```
 
+> One API request per date. Adding a year of public holidays costs a dozen or so requests against your rate limit budget.
+
 ### `getCommonHolidays(int $year, string $country = 'BE')`
 
-Returns an array of common holiday dates for a year — **no API call**. Useful for seeding `bulkAdd()`. Currently covers New Year's Day, Easter Monday, Christmas Day, and Boxing Day.
+Returns an array of common holiday dates for a year — **no API call**. Useful for seeding `bulkAdd()`.
 
 ```php
 $holidays = Teamleader::closingDays()->getCommonHolidays(2025);
-// ['New Year\'s Day' => '2025-01-01', 'Easter Monday' => '2025-04-21', ...]
-
-Teamleader::closingDays()->bulkAdd(array_values($holidays));
+// ['New Year\'s Day' => '2025-01-01', 'Christmas Day' => '2025-12-25',
+//  'Boxing Day' => '2025-12-26', 'Easter Monday' => '2025-04-21']
 ```
+
+Three caveats worth knowing before you rely on this:
+
+- **It covers four dates only** — New Year's Day, Christmas Day, Boxing Day and Easter Monday. It is a starting point, not a Belgian public holiday calendar. Ascension, Whit Monday, Labour Day, the National Holiday, Assumption, All Saints' Day and Armistice Day are all absent.
+- **The `$country` parameter is accepted but ignored.** The dates are hard-coded for Belgium regardless of what you pass.
+- **It requires the `calendar` PHP extension.** Easter Monday is derived from `easter_date()`, which lives in `ext-calendar`. If that extension is not loaded — it isn't in every PHP build — this method raises `Error: Call to undefined function easter_date()`.
+
+For anything beyond a rough default, generate the dates yourself and pass them to `bulkAdd()`.
 
 ---
 
 ## Filters
 
-### `date_after`
-
-Start of the period (inclusive). Format: `YYYY-MM-DD`.
-
-### `date_before`
-
-End of the period (inclusive). Format: `YYYY-MM-DD`.
+| Filter | Type | Description |
+|---|---|---|
+| `date_after` | string | Start of the period (inclusive). Format `YYYY-MM-DD` |
+| `date_before` | string | End of the period (inclusive). Format `YYYY-MM-DD` |
 
 Both values are validated by `buildFilters()` before the request — an `InvalidArgumentException` is thrown for any invalid format.
+
+> The API specification's descriptions for these two are swapped — it labels `date_before` as "start of the period" and `date_after` as "end of the period". The names are the reliable guide: `date_after` is the lower bound, `date_before` the upper. The SDK's helpers (`forMonth()`, `forYear()`, `forDateRange()`) use them that way round.
+>
+> Unknown filter keys are currently **dropped silently** rather than rejected, unlike most resources since v2.2.0. Only `date_after` and `date_before` reach the API.
 
 ---
 
@@ -182,13 +202,27 @@ Both values are validated by `buildFilters()` before the request — an `Invalid
 ```php
 [
     'data' => [
-        ['id' => 'closing-day-uuid', 'day' => '2025-12-25'],
-        ['id' => 'closing-day-uuid', 'day' => '2025-12-26'],
+        ['id' => 'closing-day-uuid', 'date' => '2025-12-25'],
+        ['id' => 'closing-day-uuid', 'date' => '2025-12-26'],
     ],
     'meta' => [
         'page'    => ['size' => 20, 'number' => 1],
-        'matches' => 2,
+        'matches' => 12,
     ],
+    'headers' => ['X-RateLimit-Remaining' => ['199'], /* ... */],
+]
+```
+
+> **The field is `date` on read, `day` on write.** You pass `['day' => '2025-12-25']` to `create()`, and read back `['id' => ..., 'date' => '2025-12-25']`. Earlier versions of this page showed `day` in the list response, which is not what the API returns.
+>
+> **`meta` is real here.** Most resources return no pagination metadata at all; this one does, because the SDK sends `includes=pagination`. `meta.matches` is a genuine total count, so you can page deterministically rather than waiting for a short page.
+
+### `create()` response
+
+```php
+[
+    'data'    => ['type' => 'closingDay', 'id' => 'closing-day-uuid'],
+    'headers' => [/* ... */],
 ]
 ```
 
@@ -203,32 +237,53 @@ $holidays = Teamleader::closingDays()->getCommonHolidays(2025);
 Teamleader::closingDays()->bulkAdd(array_values($holidays));
 ```
 
+For a complete Belgian calendar, supply your own dates:
+
+```php
+Teamleader::closingDays()->bulkAdd([
+    '2025-01-01', // Nieuwjaar
+    '2025-04-21', // Paasmaandag
+    '2025-05-01', // Dag van de Arbeid
+    '2025-05-29', // O.L.H. Hemelvaart
+    '2025-06-09', // Pinkstermaandag
+    '2025-07-21', // Nationale feestdag
+    '2025-08-15', // O.L.V. Hemelvaart
+    '2025-11-01', // Allerheiligen
+    '2025-11-11', // Wapenstilstand
+    '2025-12-25', // Kerstmis
+]);
+```
+
 ### Find and delete a specific closing day
 
 ```php
 $result = Teamleader::closingDays()->forDateRange('2025-12-25', '2025-12-25');
 
-if (!empty($result['data'])) {
+if (! empty($result['data'])) {
     Teamleader::closingDays()->delete($result['data'][0]['id']);
 }
 ```
 
-### Check whether today is a closing day
+### Check several dates without repeated calls
+
+`isClosingDay()` costs one request each. For more than one date, fetch the year once:
 
 ```php
-if (Teamleader::closingDays()->isClosingDay(date('Y-m-d'))) {
-    // Office closed — skip scheduling logic
-}
+$closingDays = Teamleader::closingDays()->forYear((int) date('Y'));
+$closedDates = array_column($closingDays['data'], 'date');
+
+$isClosed = in_array('2025-12-25', $closedDates, true);
 ```
 
 ### Cache closing days for the year
 
 ```php
-$closingDays = Cache::remember('tl_closing_days_' . date('Y'), 86400, function () {
-    return Teamleader::closingDays()->forYear((int) date('Y'));
-});
-
-$closedDates = array_column($closingDays['data'], 'day');
+$closedDates = Cache::remember('tl_closing_days_'.date('Y'), 86400, fn () =>
+    array_column(
+        Teamleader::closingDays()->forYear((int) date('Y'))['data'],
+        'date'
+    )
+);
 ```
 
 ---
@@ -244,11 +299,32 @@ try {
     Teamleader::closingDays()->add('25-12-2025'); // wrong format
 } catch (InvalidArgumentException $e) {
     // 'The "day" field must be a valid date in YYYY-MM-DD format'
-    Log::error($e->getMessage());
+}
+
+// Invalid filter format
+try {
+    Teamleader::closingDays()->list(['date_after' => '01/01/2025']);
+} catch (InvalidArgumentException $e) {
+    // 'date_after must be in YYYY-MM-DD format'
+}
+
+// Invalid month format
+try {
+    Teamleader::closingDays()->forMonth('2025-1');
+} catch (InvalidArgumentException $e) {
+    // 'Month format must be YYYY-MM'
+}
+
+// Reversed date range
+try {
+    Teamleader::closingDays()->forDateRange('2025-12-31', '2025-01-01');
+} catch (InvalidArgumentException $e) {
+    // 'Start date must be before or equal to end date'
 }
 
 // bulkAdd() catches failures per-entry — check results for errors
 $results = Teamleader::closingDays()->bulkAdd(['2025-12-25', 'bad-date']);
+
 foreach ($results as $result) {
     if (isset($result['error'])) {
         Log::warning('Bulk add failure', ['message' => $result['message']]);
@@ -270,4 +346,5 @@ try {
 - [[Day Off Types]] — Categories of leave used with `daysOff`
 - [[Days Off]] — Import/delete individual user leave entries
 - [[Users]] — `listDaysOff()` reads user leave records
+- [[User Availability]] — Closing days affect availability calculations
 - [[Filtering]] — Filter and pagination reference
