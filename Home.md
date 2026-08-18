@@ -25,7 +25,7 @@ Laravel SDK for the [Teamleader Focus API](https://developer.focus.teamleader.eu
 
 | Resource | SDK key | Notes |
 |---|---|---|
-| [[Closing Days]] | `closingDays` | Always requests pagination metadata since v2.2.0 |
+| [[Closing Days]] | `closingDays` | Always requests pagination metadata; two filters only, no sorting; `getCommonHolidays()` needs `ext-calendar` for Easter Monday |
 | [[Currencies]] | `currencies` | |
 | [[Custom Fields]] | `customFields` | Endpoint `customFieldDefinitions`; deal fields return `context: sale`, normalised to `deal` |
 | [[Day Off Types]] | `dayOffTypes` | `list()` takes no arguments and throws if given any |
@@ -45,7 +45,7 @@ Laravel SDK for the [Teamleader Focus API](https://developer.focus.teamleader.eu
 |---|---|---|
 | [[Addresses]] | `addresses` | |
 | [[Business Types]] | `businessTypes` | |
-| [[Companies]] | `companies` | Only `custom_fields` is a valid `list` include; `info` takes `related_companies` / `related_contacts` |
+| [[Companies]] | `companies` | Only `custom_fields` is a valid `list` include; `info` takes `related_companies` / `related_contacts`. No `name` filter — `byName()` throws, use `search()` |
 | [[Contacts]] | `contacts` | Only `custom_fields` is a valid `list` include; `info` takes none |
 | [[Tags]] | `tags` | No filters; sort is fixed to `tag` ascending |
 
@@ -123,7 +123,7 @@ For accounts that have **not** yet migrated to Projects v2.
 | Resource | SDK key | Notes |
 |---|---|---|
 | [[Legacy Milestones]] | `legacyMilestones` | |
-| [[Legacy Projects]] | `legacyProjects` | Endpoint is the bare `projects.*`; webhooks are `project.*`. `forCustomer()` is `(id, type)` — id first |
+| [[Legacy Projects]] | `legacyProjects` | Endpoint is the bare `projects.*`; webhooks are `project.*`. `forCustomer()` is `(id, type)` — id first; sorts on `due_on` / `title` / `created_at` only |
 
 ### Planning
 
@@ -169,7 +169,7 @@ For accounts that have **not** yet migrated to Projects v2.
 
 | Resource | SDK key | Notes |
 |---|---|---|
-| [[Accounts]] | `accounts` | `list()` throws; use `getProjectsVersion()` / `isUsingProjectsV2()` |
+| [[Accounts]] | `accounts` | `list()` and `info()` throw; use `getProjectsVersion()` / `isUsingProjectsV2()`. There is no `getDefaultId()` |
 | [[Cloud Platforms]] | `cloudPlatforms` | Valid types: `invoice`, `quotation`, `ticket` |
 | [[Migrate]] | `migrate` | `list()` throws; three translation methods |
 | [[Webhooks]] | `webhooks` | URL must be HTTPS; payload at `subject.id`; `list()` takes no arguments |
@@ -185,7 +185,9 @@ A few behaviours that appear across many resources and are worth knowing before 
 returning plausible but wrong data. The SDK now rejects them client-side.
 
 - **Unsupported filter keys throw** — the endpoint would have ignored them and returned everything
-- **`status` filters are arrays** — pass `['open']` not `'open'`
+- **Unsupported sort fields throw** — likewise ignored by the API, which then returns records in its own order
+- **Filtering and sorting have separate vocabularies** — a field being sortable does not make it filterable. `name` sorts on Companies but cannot be filtered on
+- **`status` filters are arrays** — except on Companies and Contacts, where the API declares a string enum
 - **The API returns no pagination metadata by default** — no total, no page count. The end of a list is a page shorter than the page size, so a full final page costs one extra empty request. Resources that send `includes=pagination` get a `meta` block; the rest do not
 - **`update()` injects `id` into the body** — you don't need to include it in `$data`
 - **Sideloading parameter is `includes` (plural)** — not `include`. Passing the singular form is silently ignored by the API
@@ -204,6 +206,7 @@ See [CHANGELOG](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CH
 
 | Version | Highlights |
 |---|---|
+| v2.2.1 | Removed the phantom `name` and `company_number` filters on Companies (`byName()` returned every company); added the missing filter guards on Closing Days and Legacy Projects; `getCommonHolidays()` no longer fatals without `ext-calendar`; README, SECURITY and CONTRIBUTING corrected |
 | v2.2.0 | Silent-failure sweep: unsupported filters, sort fields, subject types and includes now throw; sideloading parameters corrected; rate limiter waits for a slot, counts failed requests and reads `X-RateLimit-Remaining`; July 2026 API changes (`price_list_id`, `commercialDiscounts` `id`) |
 | v2.1.1 | Fixed `TokenService` caching live Carbon objects (`__PHP_Incomplete_Class` on every entry point); completed facade annotations |
 | v2.1.0 | Laravel 13 and PHP 8.5 support |
