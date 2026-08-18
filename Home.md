@@ -1,6 +1,6 @@
 # Teamleader Focus SDK
 
-Laravel SDK for the [Teamleader Focus API](https://developer.focus.teamleader.eu/).
+Laravel SDK for the [Teamleader Focus API](https://developer.focus.teamleader.eu).
 
 [![Latest Version](https://img.shields.io/packagist/v/mcore-services/teamleader-sdk)](https://packagist.org/packages/mcore-services/teamleader-sdk)
 [![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue)](https://packagist.org/packages/mcore-services/teamleader-sdk)
@@ -31,7 +31,7 @@ Laravel SDK for the [Teamleader Focus API](https://developer.focus.teamleader.eu
 | [[Day Off Types]] | `dayOffTypes` | `list()` takes no arguments and throws if given any |
 | [[Days Off]] | `daysOff` | |
 | [[Departments]] | `departments` | |
-| [[Document Templates]] | `documentTemplates` | Requires `department_id` + `document_type` |
+| [[Document-Templates]] | `documentTemplates` | Requires `department_id` + `document_type` |
 | [[Email Tracking]] | `emailTracking` | |
 | [[Notes]] | `notes` | `delete()` supported since v1.2.8; `meeting` subject type; no `info()` |
 | [[Teams]] | `teams` | |
@@ -180,7 +180,9 @@ For accounts that have **not** yet migrated to Projects v2.
 
 A few behaviours that appear across many resources and are worth knowing before you start.
 
-**Since v2.2.0, most of these fail loudly instead of silently.** The API answers `200` to unrecognised filter keys, unknown includes and wrong-shaped sort objects, returning plausible but wrong data. The SDK now rejects them client-side.
+**Since v2.2.0, most of these fail loudly instead of silently.** The API answers
+`200` to unrecognised filter keys, unknown includes and wrong-shaped sort objects,
+returning plausible but wrong data. The SDK now rejects them client-side.
 
 - **Unsupported filter keys throw** — the endpoint would have ignored them and returned everything
 - **`status` filters are arrays** — pass `['open']` not `'open'`
@@ -198,7 +200,7 @@ A few behaviours that appear across many resources and are worth knowing before 
 
 ## SDK Version History
 
-See [[CHANGELOG](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md)](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md) for the full history.
+See [CHANGELOG](https://github.com/MCore-Services-bv/teamleader-sdk/blob/main/CHANGELOG.md) for the full history.
 
 | Version | Highlights |
 |---|---|
