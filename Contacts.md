@@ -6,6 +6,16 @@ Manage contacts in Teamleader Focus CRM.
 
 The Contacts resource provides full CRUD operations for contact records. Beyond standard CRUD it exposes tag management, avatar upload, and company link management (link, unlink, update).
 
+Access via `Teamleader::contacts()`.
+
+> **`contacts.info` accepts no includes at all.** The API declares no includes parameter on that endpoint — custom fields and the price list come back automatically. Passing any include to `info()` throws.
+>
+> **`contacts.list` accepts exactly one include: `custom_fields`.**
+>
+> **`price_list` is not an include.** It is returned automatically whenever the account has access to price lists, and is `null` when no price list is set on the contact. Link one by passing `price_list_id` on create or update — and `null` to remove it.
+>
+> `withPriceList()` was removed in v2.2.0. It requested a value the API does not recognise; because the field is returned by default, it looked like it worked.
+
 ## Endpoint
 
 `contacts`
@@ -16,8 +26,8 @@ The Contacts resource provides full CRUD operations for contact records. Beyond 
 |---|---|
 | Pagination | ✅ Supported |
 | Filtering | ✅ Supported |
-| Sorting | ✅ Supported |
-| Sideloading | ✅ Supported |
+| Sorting | ✅ Supported (`name`, `added_at`, `updated_at`) |
+| Sideloading | ✅ Supported on `list()` only |
 | Creation | ✅ Supported |
 | Update | ✅ Supported |
 | Deletion | ✅ Supported |
@@ -38,23 +48,28 @@ $contacts = Teamleader::contacts()->list(
     ['page_size' => 50, 'sort' => 'name', 'sort_order' => 'asc']
 );
 
-// With sideloading via options
+// Sideloading — custom_fields is the only include contacts.list accepts
 $contacts = Teamleader::contacts()->list([], ['include' => 'custom_fields']);
 ```
 
 ---
 
-### `info(string $id, string|array|null $includes = null)`
+### `info(string $id)`
 
 ```php
 $contact = Teamleader::contacts()->info('contact-uuid');
-
-$contact = Teamleader::contacts()->info('contact-uuid', 'custom_fields,price_list');
-
-$contact = Teamleader::contacts()
-    ->withCustomFields()
-    ->info('contact-uuid');
 ```
+
+Custom fields and the price list are returned automatically. There is no includes parameter on this endpoint, so passing one throws:
+
+```php
+Teamleader::contacts()->info('contact-uuid', 'custom_fields');
+// InvalidArgumentException: contacts.info accepts no includes parameter.
+// Custom fields and price_list are returned automatically. Use list() if you
+// need includes=custom_fields.
+```
+
+The same applies to chaining the fluent method into `info()` — use `list()` for that.
 
 ---
 
@@ -64,9 +79,13 @@ $contact = Teamleader::contacts()
 $contact = Teamleader::contacts()->create([
     'first_name'              => 'Sarah',
     'last_name'               => 'De Smedt',
-    'salutation'              => 'mrs',   // optional
-    'gender'                  => 'female', // optional: male, female, unknown
+    'salutation'              => 'mrs',    // optional
+    'gender'                  => 'female', // optional — see below
     'language'                => 'nl',
+    'birthdate'               => '1989-08-19',
+    'iban'                    => 'BE12123412341234',
+    'bic'                     => 'GEBABEBB',
+    'price_list_id'           => 'price-list-uuid',
     'marketing_mails_consent' => true,
     'emails'                  => [['type' => 'primary', 'email' => 'sarah@acme.be']],
     'telephones'              => [['type' => 'mobile', 'number' => '+32 475 12 34 56']],
@@ -74,7 +93,9 @@ $contact = Teamleader::contacts()->create([
 ]);
 ```
 
-> **Gender validation:** `gender` must be one of `male`, `female`, `unknown`. An `InvalidArgumentException` is thrown for any other value.
+At least one of `first_name` or `last_name` is required — the SDK throws before sending if both are absent.
+
+> **Gender validation:** `gender` must be one of `female`, `male`, `non_binary`, `prefers_not_to_say`, `unknown`. Earlier versions of this page listed only three; the API and the SDK both accept five. An `InvalidArgumentException` is thrown for any other value.
 
 ---
 
@@ -88,6 +109,18 @@ Teamleader::contacts()->update('contact-uuid', [
     'telephones' => [['type' => 'mobile', 'number' => '+32 475 99 88 77']],
 ]);
 ```
+
+**Clearing a field.** `null` is preserved in the payload, so passing it clears a nullable field rather than being silently stripped:
+
+```php
+// Remove the price list from a contact
+Teamleader::contacts()->update('contact-uuid', ['price_list_id' => null]);
+
+// Clear banking details
+Teamleader::contacts()->update('contact-uuid', ['iban' => null, 'bic' => null]);
+```
+
+> This only works from v1.2.6 onward. Before that, `validateContactData()` stripped `null` along with empty strings, so field clears never reached the API — no error, the value simply stayed as it was.
 
 ---
 
@@ -178,6 +211,8 @@ Teamleader::contacts()->manageTags(
 );
 ```
 
+> `contacts.tag` and `contacts.untag` are real endpoints, unlike the Deals equivalents which were removed in v2.2.0 because no such endpoint exists there.
+
 ---
 
 ## Helper Methods
@@ -194,16 +229,21 @@ Teamleader::contacts()->manageTags(
 
 All helpers accept an optional `$options` array as their last parameter.
 
+> Unlike Companies, `withTags()` works here — `contacts.list` does declare a `tags` filter. Note also that `active()` and `deactivated()` exist on Contacts but **not** on Companies.
+
 ### Fluent include methods
 
-| Method | Include added |
-|---|---|
-| `withCustomFields()` | `custom_fields` |
-| `withPriceList()` | `price_list` |
+| Method | Include added | Valid on |
+|---|---|---|
+| `withCustomFields()` | `custom_fields` | `list()` |
+
+That is the only one. `withPriceList()` was removed in v2.2.0.
 
 ---
 
 ## Filters
+
+Verified against `@teamleader/focus-api-specification`. This is the complete set.
 
 | Filter | Type | Description |
 |---|---|---|
@@ -213,8 +253,10 @@ All helpers accept an optional `$options` array as their last parameter.
 | `term` | string | Searches first name, last name, email, telephone |
 | `updated_since` | string | ISO 8601 datetime |
 | `tags` | array | All specified tags must be present |
-| `status` | string | `active` or `deactivated` |
+| `status` | string | `active` or `deactivated` — a **string**, not an array |
 | `marketing_mails_consent` | bool | Marketing consent flag |
+
+> `status` is one of the exceptions to the "status filters are arrays" rule on [[Home]]. The API declares it as a string enum here, the same as on Companies.
 
 ---
 
@@ -226,16 +268,26 @@ All helpers accept an optional `$options` array as their last parameter.
 | `added_at` | Date added |
 | `updated_at` | Date last updated |
 
+```php
+$contacts = Teamleader::contacts()->list([], [
+    'sort'       => 'name',
+    'sort_order' => 'asc',
+]);
+```
+
 ---
 
 ## Sideloading
 
-| Include | Description |
-|---|---|
-| `custom_fields` | Custom field values |
-| `price_list` | Assigned price list |
+| Include | Endpoint | Description |
+|---|---|---|
+| `custom_fields` | `contacts.list` | Custom field values |
 
-> **Note:** Contacts have a smaller include set than Companies. `addresses`, `responsible_user`, and `tags` are not available as sideloaded includes.
+That is the complete list. `contacts.info` has no includes parameter at all.
+
+`price_list`, `addresses`, `responsible_user` and `tags` are **returned by default** where applicable and cannot — and need not — be requested.
+
+See [[Sideloading]] for general patterns.
 
 ---
 
@@ -255,6 +307,7 @@ All helpers accept an optional `$options` array as their last parameter.
             'status'       => 'active',
             'language'     => 'nl',
             'emails'       => [['type' => 'primary', 'email' => 'sarah@acme.be']],
+            'price_list'   => ['type' => 'priceList', 'id' => 'price-list-uuid'],
             'companies'    => [
                 [
                     'customer'       => ['type' => 'company', 'id' => 'company-uuid'],
@@ -266,9 +319,13 @@ All helpers accept an optional `$options` array as their last parameter.
             'updated_at'  => '2025-03-01T09:00:00+00:00',
         ],
     ],
-    'meta' => ['page' => ['size' => 20, 'number' => 1], 'matches' => 87],
+    'headers' => ['X-RateLimit-Remaining' => ['199'], /* ... */],
 ]
 ```
+
+> **There is no `meta` block.** Earlier versions of this page showed one with `page` and `matches` — the API returns pagination metadata only when a resource sends `includes=pagination`, and Contacts does not. There is no total count, so the end of a list is a page shorter than the requested page size.
+>
+> `price_list` is present only when the account has access to price lists, and is `null` when none is set on the contact.
 
 ---
 
@@ -293,8 +350,8 @@ if (!empty($existing['data'])) {
 ### Sync/update a company link
 
 ```php
-$contact    = Teamleader::contacts()->info('contact-uuid');
-$isLinked   = false;
+$contact  = Teamleader::contacts()->info('contact-uuid');
+$isLinked = false;
 
 foreach ($contact['data']['companies'] ?? [] as $link) {
     if ($link['customer']['id'] === 'company-uuid') {
@@ -327,6 +384,40 @@ $decisionMakers = array_filter($contacts['data'], function ($contact) {
 });
 ```
 
+### Read custom field values
+
+On `info()` they arrive automatically:
+
+```php
+$contact = Teamleader::contacts()->info('contact-uuid');
+
+foreach ($contact['data']['custom_fields'] ?? [] as $field) {
+    $definitionId = $field['definition']['id'];
+    $value        = $field['value'];
+}
+```
+
+On `list()` they must be requested:
+
+```php
+$contacts = Teamleader::contacts()
+    ->withCustomFields()
+    ->list(['status' => 'active']);
+```
+
+### Move a contact onto a price list, then remove it
+
+```php
+$priceLists = Teamleader::priceLists()->list();
+
+Teamleader::contacts()->update('contact-uuid', [
+    'price_list_id' => $priceLists['data'][0]['id'],
+]);
+
+// Later — remove it again
+Teamleader::contacts()->update('contact-uuid', ['price_list_id' => null]);
+```
+
 ---
 
 ## Error Handling
@@ -335,18 +426,43 @@ $decisionMakers = array_filter($contacts['data'], function ($contact) {
 use InvalidArgumentException;
 use McoreServices\TeamleaderSDK\Exceptions\{NotFoundException, ValidationException, TeamleaderException};
 
+// Includes on info()
+try {
+    Teamleader::contacts()->info('contact-uuid', 'custom_fields');
+} catch (InvalidArgumentException $e) {
+    // 'contacts.info accepts no includes parameter. Custom fields and price_list
+    //  are returned automatically. Use list() if you need includes=custom_fields.'
+}
+
+// Missing name
+try {
+    Teamleader::contacts()->create(['emails' => [['type' => 'primary', 'email' => 'x@y.be']]]);
+} catch (InvalidArgumentException $e) {
+    // 'Contact must have at least a first_name or last_name'
+}
+
 // Invalid gender value
 try {
     Teamleader::contacts()->create(['first_name' => 'Alex', 'gender' => 'other']);
 } catch (InvalidArgumentException $e) {
-    // 'Invalid gender value. Must be one of: male, female, unknown'
+    // 'Invalid gender. Must be one of: female, male, non_binary, prefers_not_to_say, unknown'
+}
+
+// Invalid email format — checked client-side
+try {
+    Teamleader::contacts()->create([
+        'first_name' => 'Alex',
+        'emails'     => [['type' => 'primary', 'email' => 'not-an-email']],
+    ]);
+} catch (InvalidArgumentException $e) {
+    // 'Invalid email format: not-an-email'
 }
 
 // Invalid avatar URI
 try {
     Teamleader::contacts()->uploadAvatar('contact-uuid', 'plain-string');
 } catch (InvalidArgumentException $e) {
-    // 'Image must be a base64 data URI (e.g. data:image/png;base64,...) or null'
+    // 'Image must be a base64 data URI (e.g. data:image/png;base64,...) or null to remove the avatar'
 }
 
 try {
@@ -361,7 +477,10 @@ try {
 ## Related Resources
 
 - [[Companies]] — Contacts are linked to companies
+- [[Price Lists]] — Link via `price_list_id` on create/update
 - [[Tags]] — Tag reference list
 - [[Deals]] — Deals reference contacts as customers
+- [[Custom Fields]] — Definitions for the `custom_fields` sideload
+- [[Files]] — Use `files()->forContact()` to list attachments
 - [[Sideloading]] — Loading related data
 - [[Filtering]] — Filter and pagination reference
