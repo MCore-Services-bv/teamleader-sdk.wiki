@@ -100,8 +100,9 @@ All helpers call `projectsV2Status()` internally, so each one is its own API req
 | `isAutoSwitchApproaching(int $days = 30): bool` | `true` if the switch is within `$days` days |
 | `getAccountStatus(): array` | Formatted summary of all status fields |
 | `getProjectVersions(): array` | `['projects-v2', 'legacy']` — local, no API call |
+| `getResponseStructure(): array` | Field-level documentation — local, no API call |
 
-> **`getDefaultId()`** also exists on this resource and returns the auto-switch date, not an id. The name appears to be a copy-paste from another resource and is misleading — use `getAutoSwitchDate()`, which does the same thing under an accurate name. Do not rely on `getDefaultId()`; it is a candidate for removal.
+> **There is no `getDefaultId()` on this resource.** Earlier versions of this page listed one, described as an alias for `getAutoSwitchDate()`. No such method exists in the source — calling it raises `Error: Call to undefined method`. Use `getAutoSwitchDate()`.
 
 ---
 
