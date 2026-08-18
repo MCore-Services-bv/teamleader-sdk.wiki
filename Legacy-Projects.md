@@ -1,18 +1,39 @@
 # Legacy Projects
 
-Manage legacy projects in Teamleader Focus.
+Manage legacy projects in Teamleader Focus — the original project system.
 
 ## Overview
 
-Legacy Projects is the original Teamleader project system. Unlike Projects v2, work is organised into milestones (phases) rather than groups, and each project must have at least one milestone and one participant at creation.
+Legacy Projects is the original Teamleader project system. Unlike the current system, work is organised into milestones (phases) rather than groups, and each project must have at least one milestone and one participant at creation.
 
 Access via `Teamleader::legacyProjects()`.
 
-> **Only available on accounts that have not yet migrated to Projects v2.** Check with `Teamleader::accounts()->isUsingLegacyProjects()`.
+> **Only available on accounts that have not yet migrated.** Check with `Teamleader::accounts()->isUsingLegacyProjects()`.
 >
-> **`forCustomer()` signature is `(id, type)` — id first, type second.** This is the opposite of the v2 `Projects::forCustomer()`.
+> **`forCustomer()` signature is `(id, type)` — id first, type second.** This is the opposite of `Projects::forCustomer()`.
 >
 > **No sideloading.**
+
+## Which system, and what it's called
+
+|  |  |
+|---|---|
+| **SDK method** | `Teamleader::legacyProjects()` |
+| **API path** | `projects.*` — the **bare** path belongs to the OLD system |
+| **Webhook events** | `project.created`, `project.updated`, `project.deleted` |
+
+The current system is [[Projects]], on `projects-v2/projects.*` with `nextgenProject.*` events. So the class names and the endpoint paths run in opposite directions: this is the older class on the shorter path, while `Projects` is the newer class on the longer one. Teamleader chose the `projects-v2` prefix for the new module specifically to avoid colliding with these existing endpoints.
+
+**Do not infer which system an account is on from whether a list call returns rows.** Both endpoints answer. Ask directly:
+
+```php
+Teamleader::accounts()->getProjectsVersion();      // 'projects-v2' or 'legacy'
+Teamleader::accounts()->isUsingLegacyProjects();   // bool
+```
+
+Accounts are migrated over time; `Accounts::getAutoSwitchDate()` reports when, if a switch is scheduled. See [[Accounts]].
+
+> Note there is no `project.closed` webhook event — the legacy system fires only `created`, `updated` and `deleted`. The current system adds `nextgenProject.closed`.
 
 ## Endpoint
 
@@ -47,6 +68,20 @@ $projects = Teamleader::legacyProjects()->list(
 );
 ```
 
+The `customer` filter can be passed either as a nested object or as flattened keys:
+
+```php
+// Both work
+$projects = Teamleader::legacyProjects()->list([
+    'customer' => ['type' => 'company', 'id' => 'company-uuid'],
+]);
+
+$projects = Teamleader::legacyProjects()->list([
+    'customer.type' => 'company',
+    'customer.id'   => 'company-uuid',
+]);
+```
+
 ---
 
 ### `info(string $id)`
@@ -54,6 +89,8 @@ $projects = Teamleader::legacyProjects()->list(
 ```php
 $project = Teamleader::legacyProjects()->info('project-uuid');
 ```
+
+Takes no includes — this system has no sideloading.
 
 ---
 
@@ -74,10 +111,10 @@ $project = Teamleader::legacyProjects()->create([
     'starts_on'    => '2025-05-01',
     'milestones'   => [
         [
-            'name'                  => 'Phase 1: Planning',
-            'due_on'                => '2025-05-31',
-            'responsible_user_id'   => 'user-uuid',
-            'billing_method'        => 'time_and_materials',
+            'name'                => 'Phase 1: Planning',
+            'due_on'              => '2025-05-31',
+            'responsible_user_id' => 'user-uuid',
+            'billing_method'      => 'time_and_materials',
         ],
     ],
     'participants' => [
@@ -87,6 +124,8 @@ $project = Teamleader::legacyProjects()->create([
     'description'  => 'Full office renovation project',
 ]);
 ```
+
+> Teamleader requires at least one participant with the `decision_maker` role. The SDK checks that `participants` is a non-empty array but does not check roles, so a payload without a decision maker will be rejected server-side rather than client-side.
 
 ---
 
@@ -116,6 +155,8 @@ Closes the project **and all its phases and tasks**.
 Teamleader::legacyProjects()->close('project-uuid');
 ```
 
+Unlike `Projects::close()`, there is no closing strategy to choose — the cascade is unconditional.
+
 ---
 
 ### `reopen(string $id)`
@@ -126,11 +167,33 @@ Teamleader::legacyProjects()->reopen('project-uuid');
 
 ---
 
+### Participant management
+
+```php
+// Add — role defaults to 'member'
+Teamleader::legacyProjects()->addParticipant(
+    'project-uuid',
+    ['type' => 'user', 'id' => 'user-uuid'],
+    'decision_maker'
+);
+
+// Change an existing participant's role
+Teamleader::legacyProjects()->updateParticipant(
+    'project-uuid',
+    ['type' => 'user', 'id' => 'user-uuid'],
+    'member'
+);
+```
+
+Roles: `decision_maker`, `member`.
+
+---
+
 ## Helper Methods
 
 ### `forCustomer(string $customerId, string $customerType = 'company')`
 
-> ⚠️ **Id first, type second** — opposite of `Projects::forCustomer()`.
+> ⚠️ **Id first, type second** — opposite of `Projects::forCustomer()`, which is `(type, id)`. Same method name, reversed arguments, so this is easy to get wrong when supporting both systems.
 
 ```php
 $projects = Teamleader::legacyProjects()->forCustomer('company-uuid');              // type defaults to 'company'
@@ -140,29 +203,86 @@ $projects = Teamleader::legacyProjects()->forCustomer('contact-uuid', 'contact')
 ### Other helpers
 
 ```php
-Teamleader::legacyProjects()->byStatus('active');       // active | on_hold | done | cancelled
+Teamleader::legacyProjects()->active();                  // status: active
+Teamleader::legacyProjects()->byStatus('on_hold');       // active | on_hold | done | cancelled
 Teamleader::legacyProjects()->forParticipant('user-uuid');
 Teamleader::legacyProjects()->search('renovation');
 Teamleader::legacyProjects()->updatedSince('2025-01-01T00:00:00+02:00');
 ```
 
+All accept an optional `$options` array for pagination and sorting.
+
 ---
 
 ## Filters
 
+Verified against `@teamleader/focus-api-specification`. This is the complete set.
+
 | Filter | Type | Description |
 |---|---|---|
-| `customer` | object | `{type: contact\|company, id: uuid}` |
+| `customer` | object | `{type: contact\|company, id: uuid}` — singular object |
 | `status` | string | `active`, `on_hold`, `done`, `cancelled` |
 | `participant_id` | string | Filter by participant UUID |
 | `term` | string | Search title or description |
 | `updated_since` | string | ISO 8601 datetime |
 
+> Unknown filter keys are currently **dropped silently** on this resource rather than rejected. Only the five keys above reach the API.
+
 ---
 
 ## Sorting
 
-Valid sort fields: `due_on`, `title`, `created_at`
+| Field | Description |
+|---|---|
+| `due_on` | Project due date |
+| `title` | Project title |
+| `created_at` | Creation date |
+
+Pass either the `sort` option as an array of objects, or `sort_field` + `sort_order`:
+
+```php
+$projects = Teamleader::legacyProjects()->list([], [
+    'sort' => [['field' => 'due_on', 'order' => 'asc']],
+]);
+
+$projects = Teamleader::legacyProjects()->list([], [
+    'sort_field' => 'title',
+    'sort_order' => 'asc',
+]);
+```
+
+---
+
+## Differences from the current system
+
+If your integration supports both, these are the things that differ beyond the endpoint:
+
+| | Legacy Projects | [[Projects]] (nextgen) |
+|---|---|---|
+| Status values | `active`, `on_hold`, `done`, `cancelled` | `open`, `planned`, `running`, `overdue`, `over_budget`, `closed` |
+| Customer filter | `customer` — singular object | `customers` — plural array |
+| `forCustomer()` | `(id, type)` | `(type, id)` |
+| Webhooks | `project.*` (no `closed`) | `nextgenProject.*` |
+| Organised into | milestones, participants | groups, tasks, materials |
+| Sideloading | none | `legacy_project`, `custom_fields` |
+| `close()` | unconditional cascade | takes a closing strategy |
+| Required on create | title, starts_on, milestones, participants | title only |
+
+Branch once at the top rather than guessing:
+
+```php
+if (Teamleader::accounts()->isUsingLegacyProjects()) {
+    $projects = Teamleader::legacyProjects()->active();
+} else {
+    $projects = Teamleader::projects()->list(['status' => 'open']);
+}
+```
+
+---
+
+## Response Notes
+
+There is no `meta` block — the API returns pagination metadata only when a resource sends `includes=pagination`, and this one does not. There is no total count, so the end of a list is a page shorter than the requested page size.
 
 ---
 
@@ -187,12 +307,28 @@ try {
 } catch (InvalidArgumentException $e) {
     // 'At least one milestone is required'
 }
+
+// Empty participants array
+try {
+    Teamleader::legacyProjects()->create([
+        'title' => 'Test', 'starts_on' => '2025-01-01',
+        'milestones' => [['name' => 'Phase 1']], 'participants' => [],
+    ]);
+} catch (InvalidArgumentException $e) {
+    // 'At least one participant is required'
+}
+
+// Wrong project system — the call succeeds and returns rows either way.
+// There is no exception for this. Check the account first.
 ```
 
 ---
 
 ## Related Resources
 
+- [[Accounts]] — `getProjectsVersion()` tells you which system an account uses
+- [[Projects]] — The current system, on `projects-v2/projects.*`
 - [[Legacy Milestones]] — Phases within a legacy project
-- [[Projects]] — Projects v2 (use for accounts already migrated)
-- [[Accounts]] — Check which version the account is on
+- [[Time Tracking]] — Filter legacy project time via `relates_to` with `project`
+- [[Webhooks]] — This resource fires `project.*` events
+- [[Files]] — Use `files()->forLegacyProject()`, which maps to subject type `project`
