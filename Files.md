@@ -8,7 +8,7 @@ The Files resource handles attaching files to Teamleader entities. Upload and do
 
 Access via `Teamleader::files()`.
 
-> **`files.list` and `files.upload` accept different subject types.** `meeting`, `product` and `project` can be listed but not uploaded to; `temporary` can be uploaded but not listed. See [[Valid Subject Types](https://claude.ai/chat/79ff5696-1e1e-46df-a875-2fc75c672558#valid-subject-types)](#valid-subject-types) — there are two tables, not one.
+> **`files.list` and `files.upload` accept different subject types.** `meeting`, `product` and `project` can be listed but not uploaded to; `temporary` can be uploaded but not listed. See [Valid Subject Types](#valid-subject-types) — there are two tables, not one.
 >
 > **The subject filter is required on `list()`.** The API rejects a request without one, so the SDK throws before sending it. Use one of the `for*()` helpers if you don't want to build the filter by hand.
 >
@@ -80,7 +80,7 @@ Requests a signed upload URL from the API. **Does not upload the file** — you 
 - `$subjectId` — required for all types **except** `temporary`
 - `$folder` — optional; defaults to the account's "General" folder
 
-Returns `data.location` (upload URL) and `data.expires_at`. **It does not return a file id** — see [[Getting the file id](https://claude.ai/chat/79ff5696-1e1e-46df-a875-2fc75c672558#getting-the-file-id)](#getting-the-file-id) below.
+Returns `data.location` (upload URL) and `data.expires_at`. **It does not return a file id** — see [Getting the file id](#getting-the-file-id) below.
 
 > **The upload is a `POST` with the raw binary body**, not a `PUT`, and not `multipart/form-data`. The API description is explicit about this.
 
