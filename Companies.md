@@ -12,6 +12,8 @@ Access via `Teamleader::companies()`.
 >
 > **`price_list` is not an include.** It is returned automatically whenever the account has access to price lists, and is `null` when no price list is set on the company. Link one by passing `price_list_id` on create or update.
 >
+> **There is no `name` filter, and `byName()` throws.** Use `search()` — see [Searching by name](#searching-by-name).
+>
 > **Before v2.2.0 this page listed seven includes.** Six of them — `addresses`, `business_type`, `responsible_user`, `added_by`, `tags` and `price_list` — are not includes at all. Those fields are returned by default, so requesting them looked like it worked: the API ignores unrecognised include values and the data arrived anyway. The fluent methods for them have been removed. **No response data changed** — only a no-op parameter was dropped.
 
 ## Endpoint
@@ -48,6 +50,17 @@ $companies = Teamleader::companies()->list(
 
 // Sideloading — custom_fields is the only include companies.list accepts
 $companies = Teamleader::companies()->list([], ['include' => 'custom_fields']);
+```
+
+Unknown filter keys throw since v2.2.1:
+
+```php
+Teamleader::companies()->list(['name' => 'Acme']);
+// InvalidArgumentException: Invalid filter key 'name' for companies.list.
+// Supported filters: ids, email, vat_number, national_identification_number,
+// term, tags, updated_since, status, marketing_mails_consent. 'search' and
+// 'general_search' are accepted as aliases for 'term'. companies.list has no
+// name filter — use 'term', which searches name, VAT, emails and telephones.
 ```
 
 ---
@@ -174,6 +187,29 @@ $result = Teamleader::companies()->manageTags(
 
 ---
 
+## Searching by name
+
+`companies.list` has **no `name` filter**. Use `term`, which searches the company name along with VAT number, emails and telephones:
+
+```php
+$companies = Teamleader::companies()->search('Acme');
+// or equivalently
+$companies = Teamleader::companies()->list(['term' => 'Acme']);
+```
+
+`term` is a broader match than an exact name lookup. If you need exact-name behaviour, narrow the result set in PHP:
+
+```php
+$matches = array_filter(
+    Teamleader::companies()->search('Acme')['data'],
+    fn ($company) => strcasecmp($company['name'], 'Acme Corp') === 0
+);
+```
+
+> **`byName()` throws since v2.2.1.** It built a `filter.name` the API ignores, so it returned **every company in the account** with HTTP 200 and the caller had no way to tell. It now throws an `InvalidArgumentException` naming `search()` as the replacement, and is removed in v3.0. The `name` and `company_number` filter keys throw for the same reason.
+
+---
+
 ## Helper Methods
 
 ### Search and filter helpers
@@ -196,8 +232,6 @@ $companies = Teamleader::companies()->byVatNumber('BE0123456789');
 $companies = Teamleader::companies()->updatedSince('2025-01-01T00:00:00+00:00');
 ```
 
-> **`byName()` does not work.** `companies.list` has no `name` filter — the API ignores it and returns every company. Use `search()` / `term` instead, which filters on name as well as VAT, emails and telephones. The same applies to the `name` and `company_number` filter keys. See [Known issues](#known-issues).
->
 > **There is no `active()` or `deactivated()` helper** on Companies, despite earlier versions of this page listing them. Filter on `status` directly. (Contacts *does* have them.)
 
 ### Fluent include methods
@@ -214,7 +248,7 @@ Removed in v2.2.0: `withAddresses()`, `withBusinessType()`, `withResponsibleUser
 
 ## Filters
 
-Verified against `@teamleader/focus-api-specification`.
+Verified against `@teamleader/focus-api-specification`. This is the complete set — anything else throws.
 
 | Filter | Type | Description |
 |---|---|---|
@@ -228,7 +262,11 @@ Verified against `@teamleader/focus-api-specification`.
 | `status` | string | `active` or `deactivated` — a **string**, not an array |
 | `marketing_mails_consent` | bool | Marketing consent flag |
 
+`search` and `general_search` are accepted as aliases for `term`.
+
 > `status` is one of the exceptions to the "status filters are arrays" rule on [[Home]]. The API declares it as a string enum here. If you pass an array the SDK takes the first element.
+>
+> `name` and `company_number` were removed in v2.2.1. Neither exists on `companies.list`; both were silently dropped by the API, so filtering by them returned every company.
 
 ---
 
@@ -246,6 +284,8 @@ $companies = Teamleader::companies()->list([], [
     'sort_order' => 'asc',
 ]);
 ```
+
+> `name` **is** a valid sort field, even though it is not a valid filter. Sorting and filtering have separate vocabularies on this endpoint.
 
 ---
 
@@ -355,17 +395,31 @@ Teamleader::companies()->update('company-uuid', [
 
 ---
 
-## Known issues
-
-**`byName()` and the `name` filter return everything.** `companies.list` has no `name` filter. The SDK builds it, the API ignores it, and you get an unfiltered result set with HTTP 200 — the same failure mode this release fixed elsewhere. `company_number` has the same problem. Use `term` instead. A fix is planned; until then, treat both as unsupported.
-
----
-
 ## Error Handling
 
 ```php
 use InvalidArgumentException;
 use McoreServices\TeamleaderSDK\Exceptions\{NotFoundException, ValidationException, TeamleaderException};
+
+// Unsupported filter key — thrown before the request
+try {
+    Teamleader::companies()->list(['name' => 'Acme']);
+} catch (InvalidArgumentException $e) {
+    // "Invalid filter key 'name' for companies.list. Supported filters: ids,
+    //  email, vat_number, national_identification_number, term, tags,
+    //  updated_since, status, marketing_mails_consent. ... companies.list has
+    //  no name filter — use 'term', which searches name, VAT, emails and
+    //  telephones."
+}
+
+// byName() throws since v2.2.1
+try {
+    Teamleader::companies()->byName('Acme');
+} catch (InvalidArgumentException $e) {
+    // 'companies.list has no `name` filter — this method silently returned
+    //  every company. Use search('Acme') instead, which filters on name, VAT
+    //  number, emails and telephones via the `term` filter.'
+}
 
 // Include valid for list, not for info
 try {
