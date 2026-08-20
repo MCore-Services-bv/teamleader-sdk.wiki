@@ -1,1 +1,1 @@
-**Last Updated:** August 2026 • **SDK Version:** 2.2.1 • Made with ❤️ by [MCore Services](https://mcore-services.be)
+**Last Updated:** August 2026 • **SDK Version:** 2.2.2 • Made with ❤️ by [MCore Services](https://mcore-services.be)
